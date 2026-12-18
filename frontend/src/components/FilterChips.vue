@@ -7,7 +7,7 @@ const emit = defineEmits(['update:modelValue'])
 </script>
 
 <template>
-  <div class="chips" role="tablist" aria-label="Filter reports">
+  <div class="chips" role="tablist" :aria-label="$tx('Filter reports')">
     <button
       v-for="c in chips"
       :key="c.id"
@@ -17,7 +17,7 @@ const emit = defineEmits(['update:modelValue'])
       :aria-selected="modelValue === c.id"
       @click="emit('update:modelValue', c.id)"
     >
-      {{ c.label }}
+      {{ $tx(c.label) }}
       <span v-if="c.count != null" class="n">{{ c.count }}</span>
     </button>
   </div>
@@ -46,14 +46,14 @@ const emit = defineEmits(['update:modelValue'])
 }
 
 .chip:hover {
-  border-color: #b9dcc9;
-  background: #f6fbf8;
+  border-color: var(--brand-border);
+  background: var(--brand-tint);
 }
 
 .chip.on {
-  background: var(--green-600);
-  border-color: var(--green-600);
-  color: #fff;
+  background: var(--brand-600);
+  border-color: var(--brand-600);
+  color: var(--on-brand);
   font-weight: 600;
 }
 

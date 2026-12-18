@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { getCategory, searchReports } from '../data/reports_catalog'
 import { settings } from '../composables/useStores'
+import { session, signOut } from '../composables/usePreferences'
 
 const emit = defineEmits(['toggle-sidebar'])
 const route = useRoute()
@@ -18,10 +19,12 @@ const results = computed(() => searchReports(query.value))
 const shown = computed(() => results.value.slice(0, 7))
 const showMenu = computed(() => focused.value && query.value.trim().length > 0)
 
+// Signed in: the account's name; otherwise the profile from Settings.
+const displayName = computed(() => session.user?.name || settings.value.name)
 const initials = computed(
   () =>
-    settings.value.initials ||
-    (settings.value.name || 'DR')
+    (!session.user && settings.value.initials) ||
+    (displayName.value || 'DR')
       .split(/\s+/)
       .map((w) => w[0])
       .join('')
@@ -94,7 +97,7 @@ function blurLater() {
 
 <template>
   <header class="topbar">
-    <button class="icon-btn burger" aria-label="Open menu" @click="emit('toggle-sidebar')">
+    <button class="icon-btn burger" :aria-label="$tx('Open menu')" @click="emit('toggle-sidebar')">
       <AppIcon name="menu" />
     </button>
 
@@ -105,15 +108,15 @@ function blurLater() {
           ref="input"
           v-model="query"
           type="text"
-          placeholder="Search reports"
-          aria-label="Search reports"
+          :placeholder="$tx('Search reports')"
+          :aria-label="$tx('Search reports')"
           autocomplete="off"
           @focus="focused = true"
           @blur="blurLater"
           @keydown="onKey"
         />
         <kbd v-if="!query">/</kbd>
-        <button v-else class="clear" aria-label="Clear search" @mousedown.prevent="query = ''">
+        <button v-else class="clear" :aria-label="$tx('Clear search')" @mousedown.prevent="query = ''">
           <AppIcon name="x" :size="14" />
         </button>
       </div>
@@ -131,31 +134,34 @@ function blurLater() {
           >
             <AppIcon :name="getCategory(rep.category)?.icon || 'library'" :size="16" class="opt-ic" />
             <span class="opt-main">
-              <span class="opt-title">{{ rep.title }}</span>
-              <span class="opt-sub">{{ [getCategory(rep.category)?.label, rep.tag].filter(Boolean).join(' · ') }}</span>
+              <span class="opt-title">{{ $tx(rep.title) }}</span>
+              <span class="opt-sub">{{ [getCategory(rep.category)?.label, rep.tag].filter(Boolean).map((s) => $tx(s)).join(' · ') }}</span>
             </span>
             <AppIcon name="arrow-up-right" :size="14" class="opt-go" />
           </button>
           <button class="all" @mousedown.prevent="submit">
-            Show all {{ results.length }} result{{ results.length === 1 ? '' : 's' }} in library
+            {{ results.length === 1 ? $tx('Show 1 result in library') : $tx('Show all {n} results in library', { n: results.length }) }}
           </button>
         </template>
-        <div v-else class="none">No reports match “{{ query }}”.</div>
+        <div v-else class="none">{{ $tx('No reports match “{query}”.', { query }) }}</div>
       </div>
     </div>
 
     <div class="right">
-      <button class="icon-btn bell" aria-label="Notifications">
+      <button class="icon-btn bell" :aria-label="$tx('Notifications')">
         <AppIcon name="bell" :size="18" />
         <span class="dot" />
       </button>
-      <RouterLink to="/settings" class="user" aria-label="Account settings">
+      <RouterLink to="/settings" class="user" :aria-label="$tx('Account settings')">
         <span class="avatar">{{ initials }}</span>
         <span class="who">
-          <span class="name">{{ settings.name }}</span>
+          <span class="name">{{ displayName }}</span>
         </span>
         <AppIcon name="chevron-down" :size="15" class="chev" />
       </RouterLink>
+      <button v-if="session.user" class="icon-btn signout" :aria-label="$tx('Sign out')" :title="$tx('Sign out')" @click="signOut">
+        <AppIcon name="log-out" :size="18" />
+      </button>
     </div>
   </header>
 </template>
@@ -171,9 +177,9 @@ function blurLater() {
   align-items: center;
   gap: 16px;
   padding: 0 32px;
-  background: rgba(251, 250, 246, 0.82);
+  background: rgba(var(--bg-rgb), 0.82);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(229, 231, 235, 0.8);
+  border-bottom: 1px solid rgba(var(--border-rgb), 0.8);
 }
 
 .burger {
@@ -199,8 +205,8 @@ function blurLater() {
 }
 
 .search.focus {
-  border-color: var(--green-600);
-  box-shadow: 0 0 0 3px rgba(27, 122, 78, 0.15);
+  border-color: var(--brand-600);
+  box-shadow: 0 0 0 3px rgba(var(--brand-600-rgb), 0.15);
 }
 
 .s-icon {
@@ -227,7 +233,7 @@ kbd {
   height: 22px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #f9fafb;
+  background: var(--surface-hover);
   color: var(--muted);
   font: 600 12px var(--font-sans);
 }
@@ -266,11 +272,11 @@ kbd {
 }
 
 .opt.on {
-  background: var(--green-50);
+  background: var(--brand-50);
 }
 
 .opt-ic {
-  color: var(--green-600);
+  color: var(--brand-600);
 }
 
 .opt-main {
@@ -301,7 +307,7 @@ kbd {
   border: none;
   border-top: 1px solid var(--border-soft);
   background: transparent;
-  color: var(--green-700);
+  color: var(--brand-700);
   font-weight: 600;
   font-size: 13px;
   text-align: left;
@@ -309,7 +315,7 @@ kbd {
 }
 
 .all:hover {
-  background: var(--green-50);
+  background: var(--brand-50);
 }
 
 .none {
@@ -337,8 +343,8 @@ kbd {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--orange-500);
-  border: 2px solid #fff;
+  background: var(--highlight-500);
+  border: 2px solid var(--surface);
 }
 
 .user {
@@ -351,7 +357,7 @@ kbd {
 }
 
 .user:hover {
-  background: #eef2ef;
+  background: var(--brand-tint-neutral);
 }
 
 .avatar {
@@ -360,8 +366,8 @@ kbd {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #2a9560, #145c3b);
-  color: #fff;
+  background: linear-gradient(145deg, var(--brand-500), var(--brand-800));
+  color: var(--on-brand);
   font-weight: 700;
   font-size: 12.5px;
   letter-spacing: 0.02em;

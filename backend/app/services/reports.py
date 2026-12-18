@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import copy
+import json
 import uuid
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 
@@ -11,9 +13,11 @@ from sqlalchemy.orm import Session
 from app.models.entities import AppSetting, Report, Schedule
 from app.seed.catalog import CATEGORIES, SYSTEM_REPORTS
 from app.services.spec_builder import (
+    _get,
     build_spec_from_rows,
     category_kpis_from_payload,
     normalize_rows,
+    tally,
 )
 from app.services.upstream import fetch_report_charts
 
@@ -29,12 +33,16 @@ def seed_database(db: Session) -> dict[str, int]:
             db.add(row)
             created += 1
         else:
-            # Refresh seed snapshot; do not overwrite customized system reports
+            # Keep edits to customised system reports; only refresh what /reset restores to.
             existing.seed_snapshot = snap
             if existing.is_system and not existing.is_customized:
                 for k, v in raw.items():
                     setattr(existing, k, v)
                 updated += 1
+    # System reports taken out of the catalogue stay in the database (schedules may point at them), hidden.
+    ids = [r["id"] for r in SYSTEM_REPORTS]
+    for old in db.scalars(select(Report).where(Report.is_system.is_(True), Report.id.not_in(ids))):
+        old.is_active = False
 
     if not db.get(AppSetting, "ui"):
         db.add(
@@ -68,7 +76,6 @@ def seed_database(db: Session) -> dict[str, int]:
             )
         )
 
-    # Default schedules only if empty
     if db.scalar(select(Schedule.id).limit(1)) is None:
         for item in [
             {
@@ -99,14 +106,8 @@ def seed_database(db: Session) -> dict[str, int]:
 
 
 def list_categories(db: Session) -> list[dict]:
-    reports = db.scalars(select(Report).where(Report.is_active.is_(True))).all()
-    counts = {}
-    for r in reports:
-        counts[r.category] = counts.get(r.category, 0) + 1
-    out = []
-    for c in CATEGORIES:
-        out.append({**c, "report_count": counts.get(c["id"], 0)})
-    return out
+    counts = Counter(db.scalars(select(Report.category).where(Report.is_active.is_(True))))
+    return [{**c, "report_count": counts[c["id"]]} for c in CATEGORIES]
 
 
 def serialize_report(r: Report) -> dict:
@@ -150,57 +151,78 @@ def list_reports(
         stmt = stmt.where(Report.category == category)
     rows = db.scalars(stmt.order_by(Report.category, Report.title)).all()
     if q:
-        qq = q.lower()
-        rows = [
-            r
-            for r in rows
-            if qq in r.title.lower()
-            or qq in (r.tag or "").lower()
-            or qq in (r.description or "").lower()
-            or qq in r.id.lower()
-        ]
+        q = q.lower()
+        rows = [r for r in rows if any(q in (v or "").lower() for v in (r.title, r.tag, r.description, r.id))]
     return [serialize_report(r) for r in rows]
 
 
-async def build_report_data(db: Session, report_id: str, params: dict | None = None) -> dict:
+def _widget_rows(widget: dict, charts: dict, primary_key: str | None, rows: list[dict], mode: str) -> list[dict]:
+    """Rows for one widget: the primary chart's, unless it names its own chart, a nested list or a grouping."""
+    key, path, by, pivot = widget.get("chart_key"), widget.get("rows"), widget.get("group_by"), widget.get("pivot")
+    if not (key or path or by or pivot):
+        return rows
+    data = charts.get(key or primary_key)
+    if path:
+        data = _get(data, path)
+    out = normalize_rows(data, mode=mode)
+    if pivot:  # [{name, value}, ...] -> one row {name: value}
+        label, value = pivot
+        return [{r.get(label): r.get(value) for r in out}]
+    return tally(out, by, widget.get("split"), widget.get("value")) if by else out
+
+
+def get_report(db: Session, report_id: str) -> Report:
     report = db.get(Report, report_id)
-    if not report or not report.is_active:
+    if not report:
+        raise KeyError(report_id)
+    return report
+
+
+async def build_report_data(db: Session, report_id: str, params: dict | None = None) -> dict:
+    report = get_report(db, report_id)
+    if not report.is_active:
         raise KeyError(report_id)
 
+    mapping = report.field_mapping or {}
+    mode = mapping.get("mode", "auto")
     chart_keys = list(report.chart_keys or [])
-    charts, meta = await fetch_report_charts(
-        service=report.upstream_service or "gateway",
-        chart_keys=chart_keys,
-        endpoint=report.api_endpoint or None,
-        params=params,
-    )
-
     primary_key = chart_keys[0] if chart_keys else None
-    primary = charts.get(primary_key) if primary_key else []
-    mode = (report.field_mapping or {}).get("mode", "auto")
+    if report.source_type == "json":
+        # Custom report built from pasted JSON: the sample is the data.
+        charts = {}
+        try:
+            primary = json.loads(mapping.get("sample_json") or "null")
+            meta = {"upstream_ok": True, "errors": [], "urls": []}
+        except ValueError as exc:
+            primary = None
+            meta = {"upstream_ok": False, "errors": [f"Sample JSON: {exc}"], "urls": []}
+    else:
+        charts, meta = await fetch_report_charts(
+            service=report.upstream_service or "gateway",
+            chart_keys=chart_keys,
+            endpoint=report.api_endpoint or None,
+            params=params,
+        )
+        primary = charts.get(primary_key) if primary_key else []
     rows = normalize_rows(primary, mode=mode)
 
-    widgets_out = []
-    for w in report.widgets or []:
-        # If widget specifies chart_key override later; for now use primary rows
-        spec = build_spec_from_rows(rows, w)
-        widgets_out.append(
+    return {
+        "report": serialize_report(report),
+        "widgets": [
             {
                 "id": w.get("id"),
                 "title": w.get("title"),
                 "type": w.get("type"),
-                "chart_type": w.get("chart_type") or w.get("chartType"),
+                "chart_type": w.get("chart_type"),
                 "widget": w,
-                "spec": spec,
+                "spec": build_spec_from_rows(_widget_rows(w, charts, primary_key, rows, mode), w),
             }
-        )
-
-    return {
-        "report": serialize_report(report),
-        "widgets": widgets_out,
+            for w in report.widgets or []
+        ],
         "data": charts,
         "rows": rows,
         "upstream": meta,
+        "calendar": meta.get("calendar", "gregorian"),
         "as_of": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -213,18 +235,11 @@ async def category_summary(db: Session, category_id: str) -> dict:
     service = cat.get("upstream_service") or ""
     data, meta = await fetch_report_charts(service=service, chart_keys=[key] if key else [])
     payload = data.get(key)
-    kpis = category_kpis_from_payload(category_id, payload) if meta.get("upstream_ok") else []
-    if not kpis and not meta.get("upstream_ok"):
-        kpis = [
-            {
-                "label": "Upstream not connected",
-                "value": "—",
-                "hint": meta.get("errors", ["Configure UPSTREAM_*_BASE_URL"])[0]
-                if meta.get("errors")
-                else "Configure upstream base URLs",
-                "icon": "info",
-            }
-        ]
+    if meta["upstream_ok"]:
+        kpis = category_kpis_from_payload(category_id, payload)
+    else:
+        hint = meta["errors"][0] if meta["errors"] else "Configure upstream base URLs"
+        kpis = [{"label": "Upstream not connected", "value": "—", "hint": hint, "icon": "info"}]
     return {"category": cat, "kpis": kpis, "upstream": meta, "as_of": datetime.now(timezone.utc).isoformat()}
 
 
@@ -261,32 +276,31 @@ def create_report(db: Session, payload: dict) -> Report:
     return row
 
 
+EDITABLE = {
+    "title",
+    "tag",
+    "frequency",
+    "description",
+    "category",
+    "is_active",
+    "source_type",
+    "chart_keys",
+    "upstream_service",
+    "api_endpoint",
+    "api_method",
+    "data_path",
+    "field_mapping",
+    "widgets",
+    "category_kpi_chart_key",
+    "owner",
+}
+
+
 def update_report(db: Session, report_id: str, payload: dict) -> Report:
-    row = db.get(Report, report_id)
-    if not row:
-        raise KeyError(report_id)
-    mutable = {
-        "title",
-        "name",
-        "tag",
-        "frequency",
-        "description",
-        "category",
-        "is_active",
-        "source_type",
-        "chart_keys",
-        "upstream_service",
-        "api_endpoint",
-        "api_method",
-        "data_path",
-        "field_mapping",
-        "widgets",
-        "category_kpi_chart_key",
-        "owner",
-    }
+    row = get_report(db, report_id)
     for k, v in payload.items():
         key = "title" if k == "name" else k
-        if key in mutable and hasattr(row, key):
+        if key in EDITABLE:
             setattr(row, key, v)
     if row.is_system:
         row.is_customized = True
@@ -297,11 +311,9 @@ def update_report(db: Session, report_id: str, payload: dict) -> Report:
 
 
 def delete_report(db: Session, report_id: str) -> None:
-    row = db.get(Report, report_id)
-    if not row:
-        raise KeyError(report_id)
+    row = get_report(db, report_id)
     if row.is_system:
-        # Soft-hide system reports instead of hard delete
+        # System reports are hidden, not deleted, so /reset can bring them back.
         row.is_active = False
         row.is_customized = True
         db.commit()
@@ -311,15 +323,11 @@ def delete_report(db: Session, report_id: str) -> None:
 
 
 def reset_report(db: Session, report_id: str) -> Report:
-    row = db.get(Report, report_id)
-    if not row:
-        raise KeyError(report_id)
+    row = get_report(db, report_id)
     if not row.is_system or not row.seed_snapshot:
         raise ValueError("Only system reports with a seed snapshot can be reset")
-    snap = copy.deepcopy(row.seed_snapshot)
-    for k, v in snap.items():
-        if hasattr(row, k):
-            setattr(row, k, v)
+    for k, v in copy.deepcopy(row.seed_snapshot).items():
+        setattr(row, k, v)
     row.is_customized = False
     row.is_active = True
     row.version = (row.version or 1) + 1
@@ -335,14 +343,9 @@ def get_settings_bundle(db: Session) -> dict:
 
 
 def put_settings_bundle(db: Session, payload: dict) -> dict:
-    if "ui" in payload:
-        row = db.get(AppSetting, "ui") or AppSetting(key="ui", value={})
-        row.value = payload["ui"]
-        db.add(row)
-    if "map" in payload:
-        row = db.get(AppSetting, "map") or AppSetting(key="map", value={})
-        row.value = payload["map"]
-        db.add(row)
+    for key in ("ui", "map"):
+        if key in payload:
+            db.merge(AppSetting(key=key, value=payload[key]))
     db.commit()
     return get_settings_bundle(db)
 

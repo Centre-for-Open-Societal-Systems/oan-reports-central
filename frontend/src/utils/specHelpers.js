@@ -9,36 +9,24 @@
  *  - bignumber: { kind:'bignumber', value, label, hint?, table? }
  */
 import { fmtValue, human } from './format'
+import { tx } from '../i18n'
 
-export const COLORS = {
-  green: '#1B7A4E',
-  leaf: '#52B788',
-  orange: '#E67E22',
-  teal: '#2F9E8F',
-  amber: '#F2B84B',
-  blue: '#5B8DB8',
-  violet: '#8E6BBF',
-  red: '#C8553D',
-  slate: '#94A3B8',
-  lime: '#9BC53D',
-}
-
-export const PALETTE = [COLORS.green, COLORS.orange, COLORS.teal, COLORS.amber, COLORS.blue, COLORS.violet, COLORS.leaf, COLORS.red]
+// Chart colours live in styles/tokens.css (--chart-1 … --chart-8); see utils/theme.js chartPalette().
 
 /** Footer text for a card, e.g. "5 regions". */
 export function specCountLabel(spec) {
   if (!spec) return ''
   switch (spec.kind) {
     case 'chart':
-      return `${spec.labels?.length || 0} ${spec.unit || 'data points'}`
+      return `${spec.labels?.length || 0} ${tx(spec.unit || 'data points')}`
     case 'kpis':
-      return `${spec.items?.length || 0} metrics`
+      return tx('{n} metrics', { n: spec.items?.length || 0 })
     case 'table':
-      return `${spec.rows?.length || 0} rows`
+      return tx('{n} rows', { n: spec.rows?.length || 0 })
     case 'gauge':
-      return '1 score'
+      return tx('1 score')
     case 'bignumber':
-      return '1 metric'
+      return tx('1 metric')
     default:
       return ''
   }
@@ -52,7 +40,7 @@ export function specToTable(spec) {
   if (spec.kind !== 'chart' || !spec.datasets?.length) return null
   const fmt = spec.format === 'percent' || spec.format === 'days' || spec.format === 'area' ? spec.format : 'number'
   return {
-    columns: [{ key: '_label', label: 'Item' }, ...spec.datasets.map((d, i) => ({ key: `d${i}`, label: d.label, format: fmt }))],
+    columns: [{ key: '_label', label: tx('Item') }, ...spec.datasets.map((d, i) => ({ key: `d${i}`, label: d.label, format: fmt }))],
     rows: (spec.labels || []).map((label, idx) => {
       const row = { _label: label }
       spec.datasets.forEach((d, i) => (row[`d${i}`] = d.data[idx]))
@@ -73,9 +61,9 @@ export function specInsights(spec) {
   const topIdx = data.indexOf(Math.max(...data))
   return [
     avgMode
-      ? { label: `Average · ${first.label}`, value: fmtValue(sum / data.length, fmt) }
-      : { label: `Total · ${first.label}`, value: fmtValue(sum, fmt) },
-    { label: 'Highest', value: String(spec.labels?.[topIdx] ?? '—'), hint: fmtValue(data[topIdx], fmt) },
-    { label: spec.unit ? human(spec.unit) : 'Data points', value: String(spec.labels?.length || 0) },
+      ? { label: `${tx('Average')} · ${tx(first.label)}`, value: fmtValue(sum / data.length, fmt) }
+      : { label: `${tx('Total')} · ${tx(first.label)}`, value: fmtValue(sum, fmt) },
+    { label: tx('Highest'), value: String(spec.labels?.[topIdx] ?? '—'), hint: fmtValue(data[topIdx], fmt) },
+    { label: spec.unit ? tx(human(spec.unit)) : tx('Data points'), value: String(spec.labels?.length || 0) },
   ]
 }

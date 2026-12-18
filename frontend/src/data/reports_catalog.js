@@ -1,7 +1,4 @@
-/**
- * Category metadata (labels / icons / links) is static UI chrome.
- * Reports, counts and KPIs are loaded from the API via `useCatalog.js`.
- */
+// Category labels, icons and dashboard links. Reports and KPIs come from the API (useCatalog.js).
 import { apiCategories, categorySummaries, reports } from '../composables/useCatalog'
 
 const REGISTRIES_URL = import.meta.env.VITE_REGISTRIES_DASHBOARD_URL || 'https://openagrinet.global/'
@@ -45,12 +42,39 @@ export const CATEGORIES = [
     dashboardUrl: A2C_URL,
     description: 'Volume, timeliness and performance of farmer grievance handling.',
   },
+  {
+    id: 'da-field-work',
+    label: 'DA Field Work',
+    icon: 'map-pin',
+    description: 'Farm visits planned, completed and missed by development agents.',
+  },
+  {
+    id: 'messaging',
+    label: 'Messaging',
+    icon: 'mail',
+    description: 'SMS and Telegram messages sent by OAN services, delivery and failures.',
+  },
+  {
+    id: 'partner-management',
+    label: 'Partner Management',
+    icon: 'user',
+    description: 'Partners registered on the DPI commons and their status.',
+  },
+  {
+    id: 'consent',
+    label: 'Consent',
+    icon: 'check',
+    description: 'Data-access decisions and assisted consent verification.',
+  },
+  {
+    id: 'sandbox',
+    label: 'Sandbox',
+    icon: 'dashboard',
+    description: 'Sandbox participants, API traffic and API health.',
+  },
 ]
 
-/** Live report list (reactive array, populated by `loadCatalog()`). */
 export const REPORTS = reports
-
-/* ------------------------------------------------------------------ lookups */
 
 export const getCategory = (id) => {
   const known = CATEGORIES.find((c) => c.id === id)
@@ -64,17 +88,9 @@ export const isKnownCategory = (id) => CATEGORIES.some((c) => c.id === id)
 export const getReport = (id) => REPORTS.find((x) => x.id === id)
 export const reportsByCategory = (id) => REPORTS.filter((x) => x.category === id)
 
-export function categoryCount(id) {
-  const n = reportsByCategory(id).length
-  if (n || REPORTS.length) return n
-  return apiCategories.value.find((c) => c.id === id)?.report_count ?? 0
-}
+export const categoryCount = (id) => reportsByCategory(id).length
 
-export function tagsForCategory(id) {
-  const seen = []
-  for (const rep of reportsByCategory(id)) if (rep.tag && !seen.includes(rep.tag)) seen.push(rep.tag)
-  return seen
-}
+export const tagsForCategory = (id) => [...new Set(reportsByCategory(id).map((r) => r.tag).filter(Boolean))]
 
 export function searchReports(query) {
   const q = String(query || '').trim().toLowerCase()
@@ -85,6 +101,5 @@ export function searchReports(query) {
   })
 }
 
-/** KPIs for a category's library header (from GET /api/categories/{id}/summary). */
 export const getCategoryKpis = (id) => categorySummaries[id]?.kpis || []
 export const getCategorySummaryState = (id) => categorySummaries[id] || { status: 'idle', kpis: [], error: '' }

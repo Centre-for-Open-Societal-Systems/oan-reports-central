@@ -1,12 +1,7 @@
-/**
- * Thin fetch wrapper for the Report Center backend.
- *
- * VITE_API_BASE_URL empty  -> same-origin requests (Vite proxies `/api` to the backend in dev).
- * VITE_API_BASE_URL set    -> prefixed onto every request, e.g. https://reports.example.org
- */
+// Empty: same origin (Vite proxies /api to the backend in dev). Set: prefixed to every request.
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(message, { status = 0, body = null } = {}) {
     super(message)
     this.name = 'ApiError'
@@ -15,7 +10,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Resolve an app-relative path (`/api/...`) against the configured base URL. Absolute URLs pass through. */
 export function resolveUrl(path) {
   if (/^https?:\/\//i.test(path)) return path
   return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`
@@ -68,6 +62,11 @@ export async function request(method, path, { query, body, signal } = {}) {
     } catch {
       data = text
     }
+  }
+  // Session ended while the page was open (sign-in enabled): back to the sign-in page.
+  if (res.status === 401 && !path.startsWith('/api/auth/') && !path.startsWith('/api/me/') && typeof window !== 'undefined') {
+    const here = window.location.pathname + window.location.search
+    if (!here.startsWith('/signin')) window.location.assign(`/signin?returnUrl=${encodeURIComponent(here)}`)
   }
   if (!res.ok) throw new ApiError(errorMessage(data, res.status, res.statusText), { status: res.status, body: data })
   return data
