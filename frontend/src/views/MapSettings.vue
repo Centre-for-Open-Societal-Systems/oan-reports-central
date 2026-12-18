@@ -4,6 +4,7 @@ import AppIcon from '../components/AppIcon.vue'
 import { mapSettings } from '../composables/useStores'
 import { fmtNumber } from '../utils/format'
 import { showToast } from '../composables/useToast'
+import { cssVar, themeVersion, toRgb } from '../utils/theme'
 
 const props = defineProps({ level: { type: String, default: 'zone' } })
 
@@ -47,11 +48,17 @@ const METRICS = {
   keepers: { label: 'Livestock keepers', idx: 5, unit: 'keepers' },
 }
 
-const PALETTES = {
-  green: { label: 'Green', from: [232, 245, 238], to: [15, 77, 49] },
-  orange: { label: 'Orange', from: [253, 241, 228], to: [168, 76, 8] },
-  teal: { label: 'Teal', from: [227, 243, 241], to: [17, 94, 87] },
-}
+// Ramp colours live in styles/tokens.css (--map-<key>-from / --map-<key>-to).
+const PALETTE_LABELS = { green: 'Green', orange: 'Orange', teal: 'Teal' }
+const PALETTES = computed(() => {
+  themeVersion.value // re-read colour tokens when the theme changes
+  return Object.fromEntries(
+    Object.entries(PALETTE_LABELS).map(([k, label]) => [
+      k,
+      { label, from: toRgb(cssVar(`--map-${k}-from`)), to: toRgb(cssVar(`--map-${k}-to`)) },
+    ]),
+  )
+})
 
 const draft = reactive({ ...mapSettings.value[props.level] })
 watch(
@@ -68,7 +75,7 @@ const bins = computed(() => {
   const min = Math.min(...values.value)
   const max = Math.max(...values.value)
   const step = (max - min) / n || 1
-  const p = PALETTES[draft.palette]
+  const p = PALETTES.value[draft.palette]
   return Array.from({ length: n }, (_, i) => {
     const t = n === 1 ? 1 : i / (n - 1)
     const rgb = p.from.map((c, k) => Math.round(c + (p.to[k] - c) * t))
@@ -99,38 +106,36 @@ function reset() {
 
 <template>
   <div class="page">
-    <RouterLink to="/custom" class="back"><AppIcon name="arrow-left" :size="16" :stroke="2.2" /> Back to Custom Reports</RouterLink>
+    <RouterLink to="/custom" class="back"><AppIcon name="arrow-left" :size="16" :stroke="2.2" /> {{ $tx('Back to Custom Reports') }}</RouterLink>
 
     <header class="page-header">
       <div>
-        <h1 class="page-title">Map settings · {{ isZone ? 'Zone' : 'Woreda' }}</h1>
+        <h1 class="page-title">{{ isZone ? $tx('Map settings · Zone') : $tx('Map settings · Woreda') }}</h1>
         <p class="page-sub">
-          Choose how {{ isZone ? 'zone' : 'woreda' }}-level values are classified and coloured when a custom report is
-          shown on a map.
+          {{ isZone ? $tx('Choose how zone-level values are classified and coloured when a custom report is shown on a map.') : $tx('Choose how woreda-level values are classified and coloured when a custom report is shown on a map.') }}
         </p>
       </div>
       <div class="row row-wrap">
-        <div class="segmented" role="tablist" aria-label="Geographic level">
-          <RouterLink to="/custom/map-zone" :class="{ active: isZone }"><AppIcon name="map" :size="15" /> Zone</RouterLink>
-          <RouterLink to="/custom/map-woreda" :class="{ active: !isZone }"><AppIcon name="map-pin" :size="15" /> Woreda</RouterLink>
+        <div class="segmented" role="tablist" :aria-label="$tx('Geographic level')">
+          <RouterLink to="/custom/map-zone" :class="{ active: isZone }"><AppIcon name="map" :size="15" /> {{ $tx('Zone') }}</RouterLink>
+          <RouterLink to="/custom/map-woreda" :class="{ active: !isZone }"><AppIcon name="map-pin" :size="15" /> {{ $tx('Woreda') }}</RouterLink>
         </div>
       </div>
     </header>
 
     <div class="layout">
-      <!-- settings -->
       <section class="card form">
-        <h2 class="card-title">Classification</h2>
+        <h2 class="card-title">{{ $tx('Classification') }}</h2>
 
         <div class="field">
-          <label for="m-metric">Metric</label>
+          <label for="m-metric">{{ $tx('Metric') }}</label>
           <select id="m-metric" v-model="draft.metric" class="select">
             <option v-for="(m, k) in METRICS" :key="k" :value="k">{{ m.label }}</option>
           </select>
         </div>
 
         <div class="field">
-          <span class="field-label">Colour ramp</span>
+          <span class="field-label">{{ $tx('Colour ramp') }}</span>
           <div class="ramps">
             <button
               v-for="(p, k) in PALETTES"
@@ -150,31 +155,30 @@ function reset() {
         </div>
 
         <div class="field">
-          <label for="m-classes">Classes: <strong>{{ draft.classes }}</strong></label>
+          <label for="m-classes">{{ $tx('Classes:') }} <strong>{{ draft.classes }}</strong></label>
           <input id="m-classes" v-model.number="draft.classes" type="range" min="3" max="7" step="1" class="range" />
         </div>
 
         <label class="check">
           <button type="button" class="switch" :class="{ on: draft.labels }" role="switch" :aria-checked="draft.labels" @click="draft.labels = !draft.labels" />
-          Show {{ isZone ? 'zone' : 'woreda' }} names
+          {{ isZone ? $tx('Show zone names') : $tx('Show woreda names') }}
         </label>
         <label class="check">
           <button type="button" class="switch" :class="{ on: draft.codes }" role="switch" :aria-checked="draft.codes" @click="draft.codes = !draft.codes" />
-          Show geo codes
+          {{ $tx('Show geo codes') }}
         </label>
 
         <div class="row actions">
-          <button class="btn btn-primary" @click="save"><AppIcon name="check" :size="16" :stroke="2.4" /> Save settings</button>
-          <button class="btn" @click="reset">Reset</button>
+          <button class="btn btn-primary" @click="save"><AppIcon name="check" :size="16" :stroke="2.4" /> {{ $tx('Save settings') }}</button>
+          <button class="btn" @click="reset">{{ $tx('Reset') }}</button>
         </div>
       </section>
 
-      <!-- map -->
       <section class="card map">
         <div class="m-head">
           <div>
-            <h2 class="card-title">{{ metric.label }} by {{ isZone ? 'zone' : 'woreda' }}</h2>
-            <p class="card-sub">Tile cartogram preview · {{ rows.length }} {{ isZone ? 'zones' : 'woredas' }} (sample data)</p>
+            <h2 class="card-title">{{ $tx(isZone ? '{metric} by zone' : '{metric} by woreda', { metric: $tx(metric.label) }) }}</h2>
+            <p class="card-sub">{{ $tx('Tile cartogram preview') }} · {{ rows.length }} {{ isZone ? $tx('zones') : $tx('woredas') }} ({{ $tx('sample data') }})</p>
           </div>
         </div>
 
@@ -194,7 +198,7 @@ function reset() {
         </div>
 
         <div class="legend">
-          <span class="section-label">Legend</span>
+          <span class="section-label">{{ $tx('Legend') }}</span>
           <div class="l-items">
             <span v-for="(b, i) in bins" :key="i" class="l-item">
               <i :style="{ background: b.color }" />
@@ -205,21 +209,20 @@ function reset() {
       </section>
     </div>
 
-    <!-- mapping table -->
     <section class="card table-card">
       <div class="t-head">
-        <h2 class="card-title">Geography join</h2>
-        <span class="card-sub">Report rows are matched to map features on the geo code.</span>
+        <h2 class="card-title">{{ $tx('Geography join') }}</h2>
+        <span class="card-sub">{{ $tx('Report rows are matched to map features on the geo code.') }}</span>
       </div>
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>Geo code</th>
-              <th>{{ isZone ? 'Zone' : 'Woreda' }}</th>
-              <th>{{ isZone ? 'Region' : 'Zone' }}</th>
+              <th>{{ $tx('Geo code') }}</th>
+              <th>{{ isZone ? $tx('Zone') : $tx('Woreda') }}</th>
+              <th>{{ isZone ? $tx('Region') : $tx('Zone') }}</th>
               <th class="num">{{ metric.label }}</th>
-              <th>Class</th>
+              <th>{{ $tx('Class') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -228,7 +231,7 @@ function reset() {
               <td>{{ t.name }}</td>
               <td>{{ t.parent }}</td>
               <td class="num">{{ fmtNumber(t.value) }}</td>
-              <td><span class="swatch-dot" :style="{ background: t.color }" /> Class {{ t.bin + 1 }}</td>
+              <td><span class="swatch-dot" :style="{ background: t.color }" /> {{ $tx('Class {n}', { n: t.bin + 1 }) }}</td>
             </tr>
           </tbody>
         </table>
@@ -248,7 +251,7 @@ function reset() {
 }
 
 .back:hover {
-  color: var(--green-700);
+  color: var(--brand-700);
 }
 
 .layout {
@@ -278,14 +281,14 @@ function reset() {
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   font-size: 12.5px;
   font-weight: 600;
 }
 
 .ramp.on {
-  border-color: var(--green-600);
-  box-shadow: 0 0 0 3px rgba(27, 122, 78, 0.14);
+  border-color: var(--brand-600);
+  box-shadow: 0 0 0 3px rgba(var(--brand-600-rgb), 0.14);
 }
 
 .swatch {
@@ -295,7 +298,7 @@ function reset() {
 }
 
 .range {
-  accent-color: var(--green-600);
+  accent-color: var(--brand-600);
   width: 100%;
 }
 
@@ -342,7 +345,7 @@ function reset() {
 }
 
 .tile.dark {
-  color: #fff;
+  color: var(--on-dark);
 }
 
 .t-name {
@@ -391,7 +394,7 @@ function reset() {
   width: 14px;
   height: 14px;
   border-radius: 4px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(var(--shade-rgb), 0.06);
 }
 
 .table-card {
@@ -413,7 +416,7 @@ function reset() {
   height: 10px;
   margin-right: 6px;
   border-radius: 3px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(var(--shade-rgb), 0.08);
 }
 
 code {

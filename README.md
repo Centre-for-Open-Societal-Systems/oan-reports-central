@@ -43,16 +43,6 @@ npm run dev
 
 Vite proxies `/api` → the API (see `frontend/vite.config.js`).
 
-## Local Windows notes
-
-This machine may not have Docker/Postgres installed. For smoke tests the repo `.env` can use SQLite (`sqlite:///./oan_reports.db`). **Server / team target is PostgreSQL** via `docker-compose.yml`.
-
-```powershell
-.\scripts\seed_and_run_api.ps1
-# if port 8000 is busy, run uvicorn on 8001 and point vite proxy there
-cd frontend; npm run dev
-```
-
 ## Documentation
 
 | Doc | Description |
@@ -71,8 +61,4 @@ See [docs/BACKEND.md](docs/BACKEND.md).
 - `GET /api/reports` — catalog  
 - `GET /api/reports/{id}/data` — widgets + specs from upstream  
 - `POST|PATCH|DELETE /api/reports` — custom + edit system  
-- `POST /api/reports/{id}/reset` — restore system seed  
-
-## What was removed
-
-Hard-coded `charts_sample.json` fixtures used for fake dashboards. Contract reference remains at `sample_data/api_shapes.json`.
+- `POST /api/reports/{id}/reset` — restore system seed

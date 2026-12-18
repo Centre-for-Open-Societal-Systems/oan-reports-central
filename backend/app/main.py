@@ -1,8 +1,10 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.auth_routes import router as auth_router
+from app.api.auth_routes import signed_in_if_enabled
 from app.api.routes import router
 from app.core.config import get_settings
 from app.core.db import Base, SessionLocal, engine
@@ -32,7 +34,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.include_router(router, prefix=settings.api_prefix)
+    app.include_router(router, prefix=settings.api_prefix, dependencies=[Depends(signed_in_if_enabled)])
+    app.include_router(auth_router, prefix=settings.api_prefix)
     return app
 
 

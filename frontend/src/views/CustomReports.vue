@@ -18,7 +18,7 @@ const scope = ref('custom') // custom | system | all
 
 const SOURCE_LABELS = { library: 'Library', api: 'API', json: 'JSON' }
 
-/* ----- data (every report, including inactive ones) ----- */
+// Every report, hidden ones included.
 const all = ref([])
 const state = ref('loading') // loading | ready | error
 const error = ref('')
@@ -28,8 +28,7 @@ async function load() {
   state.value = 'loading'
   error.value = ''
   try {
-    const res = await listReports({ includeInactive: true })
-    all.value = Array.isArray(res) ? res : res?.items || []
+    all.value = await listReports({ includeInactive: true })
     state.value = 'ready'
   } catch (e) {
     error.value = e.message || 'Could not load reports.'
@@ -44,8 +43,8 @@ function sourceText(c) {
   const kind = reportSourceKind(c)
   if (kind === 'api') return c.api_endpoint || 'API'
   if (kind === 'json') return 'Pasted JSON'
-  const base = c.base_report_id && c.base_report_id !== c.id ? titleOf(c.base_report_id) : null
-  return base || 'Library'
+  const baseId = c.field_mapping?.base_report_id
+  return (baseId && baseId !== c.id && titleOf(baseId)) || 'Library'
 }
 
 const counts = computed(() => ({
@@ -66,12 +65,11 @@ const items = computed(() => {
         c.api_endpoint?.toLowerCase().includes(q),
     )
     .map((c) => {
-      const inline = c.preview_spec || c.widgets?.find((w) => w?.spec)?.spec || null
       const preview = getPreview(c.id)
       return {
         ...c,
-        spec: inline || preview.spec,
-        previewState: inline ? 'ready' : preview.status,
+        spec: preview.spec,
+        previewState: preview.status,
         cat: getCategory(c.category),
         sourceKind: SOURCE_LABELS[reportSourceKind(c)],
         sourceText: sourceText(c),
@@ -124,11 +122,11 @@ async function reset(c) {
   <div class="page">
     <header class="page-header">
       <div>
-        <h1 class="page-title">Custom Reports</h1>
-        <p class="page-sub">Build reports from an API, pasted JSON, or library data — or customise any system report. Changes are saved to the backend.</p>
+        <h1 class="page-title">{{ $tx('Custom Reports') }}</h1>
+        <p class="page-sub">{{ $tx('Build reports from an API, pasted JSON, or library data — or customise any system report. Changes are saved to the backend.') }}</p>
       </div>
       <RouterLink to="/custom/new" class="btn btn-primary">
-        <AppIcon name="plus" :size="16" :stroke="2.4" /> New Custom Report
+        <AppIcon name="plus" :size="16" :stroke="2.4" /> {{ $tx('New Custom Report') }}
       </RouterLink>
     </header>
 
@@ -136,16 +134,16 @@ async function reset(c) {
       <RouterLink to="/custom/map-zone" class="map-card card">
         <span class="mi"><AppIcon name="map" :size="20" /></span>
         <span class="mt">
-          <strong>Map settings · Zone</strong>
-          <small>Configure choropleth maps by zone</small>
+          <strong>{{ $tx('Map settings · Zone') }}</strong>
+          <small>{{ $tx('Configure choropleth maps by zone') }}</small>
         </span>
         <AppIcon name="chevron-right" :size="18" class="mc" />
       </RouterLink>
       <RouterLink to="/custom/map-woreda" class="map-card card">
         <span class="mi"><AppIcon name="map-pin" :size="20" /></span>
         <span class="mt">
-          <strong>Map settings · Woreda</strong>
-          <small>Configure choropleth maps by woreda</small>
+          <strong>{{ $tx('Map settings · Woreda') }}</strong>
+          <small>{{ $tx('Configure choropleth maps by woreda') }}</small>
         </span>
         <AppIcon name="chevron-right" :size="18" class="mc" />
       </RouterLink>
@@ -154,19 +152,19 @@ async function reset(c) {
     <div class="bar">
       <div class="row row-wrap">
         <div class="field find">
-          <input v-model="filter" class="input" type="search" placeholder="Filter reports" aria-label="Filter reports" />
+          <input v-model="filter" class="input" type="search" :placeholder="$tx('Filter reports')" :aria-label="$tx('Filter reports')" />
         </div>
-        <div class="segmented" role="group" aria-label="Report scope">
-          <button :class="{ active: scope === 'custom' }" @click="scope = 'custom'">Custom ({{ counts.custom }})</button>
-          <button :class="{ active: scope === 'system' }" @click="scope = 'system'">System ({{ counts.system }})</button>
-          <button :class="{ active: scope === 'all' }" @click="scope = 'all'">All ({{ counts.all }})</button>
+        <div class="segmented" role="group" :aria-label="$tx('Report scope')">
+          <button :class="{ active: scope === 'custom' }" @click="scope = 'custom'">{{ $tx('Custom') }} ({{ counts.custom }})</button>
+          <button :class="{ active: scope === 'system' }" @click="scope = 'system'">{{ $tx('System') }} ({{ counts.system }})</button>
+          <button :class="{ active: scope === 'all' }" @click="scope = 'all'">{{ $tx('All') }} ({{ counts.all }})</button>
         </div>
       </div>
-      <span v-if="state === 'ready'" class="count">{{ items.length }} report{{ items.length === 1 ? '' : 's' }}</span>
+      <span v-if="state === 'ready'" class="count">{{ items.length === 1 ? $tx('1 report') : $tx('{n} reports', { n: items.length }) }}</span>
     </div>
 
-    <StatePanel v-if="state === 'loading'" kind="loading" title="Loading reports…" />
-    <StatePanel v-else-if="state === 'error'" kind="error" title="Could not load reports" :message="error" @retry="load" />
+    <StatePanel v-if="state === 'loading'" kind="loading" :title="$tx('Loading reports…')" />
+    <StatePanel v-else-if="state === 'error'" kind="error" :title="$tx('Could not load reports')" :message="error" @retry="load" />
 
     <section v-else-if="items.length" class="grid">
       <article v-for="c in items" :key="c.id" class="card item" :class="{ busy: busyId === c.id }" @click="open(c.id)">
@@ -174,22 +172,22 @@ async function reset(c) {
           <div class="i-titles">
             <div class="row row-wrap">
               <span v-if="c.cat" class="tag">{{ c.cat.label }}</span>
-              <span v-if="c.is_system" class="badge badge-blue">System</span>
-              <span v-if="c.is_system && c.is_customized" class="badge badge-green">Customised</span>
-              <span v-if="c.is_active === false" class="badge badge-orange">Hidden</span>
+              <span v-if="c.is_system" class="badge badge-blue">{{ $tx('System') }}</span>
+              <span v-if="c.is_system && c.is_customized" class="badge badge-green">{{ $tx('Customised') }}</span>
+              <span v-if="c.is_active === false" class="badge badge-orange">{{ $tx('Hidden') }}</span>
             </div>
             <h3 class="i-title">{{ c.title }}</h3>
-            <p class="i-desc">{{ c.description || 'No description' }}</p>
+            <p class="i-desc">{{ c.description || $tx('No description') }}</p>
           </div>
         </div>
         <div class="i-prev">
           <SpecView v-if="c.spec" :spec="c.spec" mini />
-          <div v-else class="no-prev">{{ c.previewState === 'error' ? 'Preview unavailable' : 'Loading preview…' }}</div>
+          <div v-else class="no-prev">{{ c.previewState === 'error' ? $tx('Preview unavailable') : $tx('Loading preview…') }}</div>
         </div>
         <div class="i-foot">
           <span class="info">
-            <AppIcon :name="c.chart_type === 'line' ? 'line-chart' : c.chart_type === 'doughnut' ? 'pie-chart' : 'bar-chart'" :size="14" />
-            {{ c.sourceKind }} · {{ c.widgetCount }} widget{{ c.widgetCount === 1 ? '' : 's' }} · {{ c.sourceText }}
+            <AppIcon :name="c.widgets[0]?.chart_type === 'line' ? 'line-chart' : c.widgets[0]?.chart_type === 'doughnut' ? 'pie-chart' : 'bar-chart'" :size="14" />
+            {{ $tx(c.sourceKind) }} · {{ c.widgetCount === 1 ? $tx('1 widget') : $tx('{n} widgets', { n: c.widgetCount }) }} · {{ c.sourceText }}
           </span>
           <span class="actions" @click.stop>
             <button class="icon-btn sm" :aria-label="c.is_system ? 'Customise' : 'Edit'" :title="c.is_system ? 'Customise' : 'Edit'" @click="open(c.id)">
@@ -198,8 +196,8 @@ async function reset(c) {
             <button
               v-if="c.is_system"
               class="icon-btn sm"
-              aria-label="Reset to defaults"
-              title="Reset to system defaults"
+              :aria-label="$tx('Reset to defaults')"
+              :title="$tx('Reset to system defaults')"
               :disabled="busyId === c.id"
               @click="reset(c)"
             >
@@ -207,7 +205,7 @@ async function reset(c) {
             </button>
             <button
               class="icon-btn sm del"
-              aria-label="Delete"
+              :aria-label="$tx('Delete')"
               :title="c.is_system ? 'System reports cannot be deleted' : 'Delete'"
               :disabled="c.is_system || busyId === c.id"
               @click="remove(c)"
@@ -224,9 +222,9 @@ async function reset(c) {
 
     <div v-else class="card empty">
       <AppIcon name="sliders" :size="28" />
-      <h3>{{ filter ? 'No matching reports' : scope === 'system' ? 'No system reports' : 'No custom reports yet' }}</h3>
-      <p v-if="!filter">Connect an API or paste JSON, map attributes, and add charts or KPI widgets.</p>
-      <RouterLink to="/custom/new" class="btn btn-primary">+ New Custom Report</RouterLink>
+      <h3>{{ filter ? $tx('No matching reports') : scope === 'system' ? $tx('No system reports') : $tx('No custom reports yet') }}</h3>
+      <p v-if="!filter">{{ $tx('Connect an API or paste JSON, map attributes, and add charts or KPI widgets.') }}</p>
+      <RouterLink to="/custom/new" class="btn btn-primary">{{ $tx('+ New Custom Report') }}</RouterLink>
     </div>
   </div>
 </template>
@@ -248,7 +246,7 @@ async function reset(c) {
 }
 
 .map-card:hover {
-  border-color: #b9dcc9;
+  border-color: var(--brand-border);
   transform: translateY(-2px);
 }
 
@@ -258,8 +256,8 @@ async function reset(c) {
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: var(--green-50);
-  color: var(--green-700);
+  background: var(--brand-50);
+  color: var(--brand-700);
 }
 
 .mt {
@@ -338,8 +336,8 @@ async function reset(c) {
 
 .item:hover {
   transform: translateY(-3px);
-  border-color: #cfe6d9;
-  box-shadow: 0 14px 30px -14px rgba(22, 101, 52, 0.35);
+  border-color: var(--brand-border-soft);
+  box-shadow: 0 14px 30px -14px rgba(var(--brand-700-rgb), 0.35);
 }
 
 .tag-row {
@@ -349,13 +347,13 @@ async function reset(c) {
 }
 
 .tag.sys {
-  background: #eef2ff;
-  color: #3730a3;
+  background: var(--badge-system-bg);
+  color: var(--badge-system-fg);
 }
 
 .tag.edit {
-  background: var(--orange-50);
-  color: var(--orange-500);
+  background: var(--highlight-50);
+  color: var(--highlight-500);
 }
 
 .i-titles {
@@ -425,7 +423,7 @@ async function reset(c) {
 .icon-btn.del:hover {
   background: var(--danger-50);
   color: var(--danger);
-  border-color: #f5c9b6;
+  border-color: var(--danger-border);
 }
 
 .i-meta {

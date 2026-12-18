@@ -15,6 +15,15 @@ data:
   UPSTREAM_LIVESTOCK_BASE_URL: {{ .Values.api.upstreams.livestock | quote }}
   UPSTREAM_CROP_BASE_URL: {{ .Values.api.upstreams.crop | quote }}
   UPSTREAM_GATEWAY_BASE_URL: {{ .Values.api.upstreams.gateway | quote }}
+  UPSTREAM_DA_BASE_URL: {{ .Values.api.upstreams.da | quote }}
+  UPSTREAM_MESSAGING_BASE_URL: {{ .Values.api.upstreams.messaging | quote }}
+  UPSTREAM_PARTNER_BASE_URL: {{ .Values.api.upstreams.partner | quote }}
+  UPSTREAM_CONSENT_BASE_URL: {{ .Values.api.upstreams.consent | quote }}
+  UPSTREAM_SANDBOX_BASE_URL: {{ .Values.api.upstreams.sandbox | quote }}
+  UPSTREAM_SANDBOX_USERNAME: {{ .Values.api.sandboxUsername | quote }}
   OIDC_TOKEN_URL: {{ .Values.api.upstreamAuth.tokenUrl | quote }}
   OIDC_CLIENT_ID: {{ .Values.api.upstreamAuth.clientId | quote }}
   UPSTREAM_AUTH_SERVICES: {{ .Values.api.upstreamAuth.services | quote }}
+  AUTH_API_BASE_URL: {{ .Values.api.auth.apiBaseUrl | default "" | quote }}
+  AUTH_ALLOWED_ROLES: {{ .Values.api.auth.allowedRoles | default "" | quote }}
+  PUBLIC_BASE_URL: {{ .Values.api.auth.publicBaseUrl | default "" | quote }}

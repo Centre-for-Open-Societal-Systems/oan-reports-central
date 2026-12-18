@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 
-SERIES_COLORS = ["#1b7a4e", "#e67e22", "#1d6fa5", "#7c3aed", "#be123c", "#0f766e", "#a16207"]
+# Token references (frontend styles/tokens.css); the UI resolves them to the active theme's colours.
+SERIES_COLORS = ["--series-1", "--series-2", "--series-3", "--series-4", "--series-5", "--series-6", "--series-7"]
 
 
 def human(s: Any) -> str:
@@ -24,17 +25,19 @@ def fmt_number(v: Any) -> str:
     return f"{n:,.1f}"
 
 
-def _get(row: dict, key: str) -> Any:
+def _get(row: Any, key: str) -> Any:
+    """Dotted lookup; numeric parts index into lists ('by_channel.0.delivered')."""
     if not key:
         return None
-    if "." in key:
-        cur: Any = row
-        for part in key.split("."):
-            if not isinstance(cur, dict):
-                return None
+    cur = row
+    for part in key.split("."):
+        if isinstance(cur, list) and part.isdigit():
+            cur = cur[int(part)] if int(part) < len(cur) else None
+        elif isinstance(cur, dict):
             cur = cur.get(part)
-        return cur
-    return row.get(key)
+        else:
+            return None
+    return cur
 
 
 def _as_number(v: Any) -> float:
@@ -61,9 +64,32 @@ def normalize_rows(data: Any, *, mode: str = "auto") -> list[dict]:
     return []
 
 
+def tally(rows: list[dict], by: str, split: str | None = None, value: str | None = None) -> list[dict]:
+    """One row per `by` with a `total` (row count, or the sum of `value`), plus a column per `split` value."""
+    out: dict[Any, dict] = {}
+    for r in rows:
+        label = _get(r, by)
+        if label in (None, ""):
+            label = "unknown"
+        acc = out.setdefault(label, {by: label, "total": 0})
+        n = _as_number(_get(r, value)) if value else 1
+        acc["total"] += n
+        if split:
+            col = str(_get(r, split))
+            acc[col] = acc.get(col, 0) + n
+    return list(out.values())
+
+
 def build_spec_from_rows(rows: list[dict], widget: dict | None = None) -> dict:
     widget = widget or {}
     wtype = widget.get("type") or "chart"
+    names = widget.get("labels") or {}
+
+    def name(k):
+        return names.get(k) or human(k)
+
+    for f in widget.get("months") or []:  # 'YYYY-MM-DD' month starts -> 'YYYY-MM' buckets
+        rows = [{**r, f: str(r.get(f) or "")[:7]} for r in rows]
     if not rows:
         return {
             "kind": "bignumber",
@@ -79,7 +105,7 @@ def build_spec_from_rows(rows: list[dict], widget: dict | None = None) -> dict:
         ][:4]
         return {
             "kind": "kpis",
-            "items": [{"label": human(k), "value": fmt_number(_get(row, k)), "hint": k} for k in keys],
+            "items": [{"label": name(k), "value": fmt_number(_get(row, k)), "hint": k} for k in keys],
         }
 
     if wtype == "bignumber":
@@ -101,7 +127,7 @@ def build_spec_from_rows(rows: list[dict], widget: dict | None = None) -> dict:
             "columns": [
                 {
                     "key": c,
-                    "label": human(c),
+                    "label": name(c),
                     "format": "number"
                     if any(isinstance(_get(r, c), (int, float)) for r in rows[:3])
                     else None,
@@ -134,17 +160,21 @@ def build_spec_from_rows(rows: list[dict], widget: dict | None = None) -> dict:
         str(_get(rows[i], label_field) if _get(rows[i], label_field) is not None else f"#{i + 1}")
         for i in idx
     ]
+    series = widget.get("series_labels") or []
     datasets = [
         {
-            "label": human(key),
+            "label": series[di] if di < len(series) else name(key),
             "color": SERIES_COLORS[di % len(SERIES_COLORS)],
             "data": [_as_number(_get(rows[i], key)) for i in idx],
         }
         for di, key in enumerate(value_fields)
     ]
-    chart_type = widget.get("chart_type") or widget.get("chartType") or "bar"
+    chart_type = widget.get("chart_type") or "bar"
     type_name = "bar" if chart_type == "hbar" else chart_type
+    # `table`: columns for the chart's data table (shown under it and exported), in place of its series.
+    table = widget.get("table") and build_spec_from_rows(rows, {**widget, "type": "table", "column_fields": widget["table"]})
     return {
+        **({"table": table} if table else {}),
         "kind": "chart",
         "type": type_name,
         "indexAxis": "y" if chart_type == "hbar" else "x",
@@ -161,12 +191,15 @@ def category_kpis_from_payload(category_id: str, data: Any) -> list[dict]:
     rows = normalize_rows(data, mode="object")
     if not rows:
         return []
-    row = rows[0]
+    row, deltas = rows[0], {}
+    if "metric" in row:  # [{metric, value, delta}, ...] as the grievance service returns
+        deltas = {r.get("metric"): r.get("delta") for r in rows}
+        row = {r.get("metric"): r.get("value") for r in rows}
 
     def item(label: str, key: str, *, hint: str | None = None, icon: str = "info", tone: str | None = None):
         return {
             "label": label,
-            "value": fmt_number(row.get(key)),
+            "value": fmt_number(_get(row, key)),
             "hint": hint or key,
             "icon": icon,
             **({"tone": tone} if tone else {}),
@@ -174,8 +207,8 @@ def category_kpis_from_payload(category_id: str, data: Any) -> list[dict]:
 
     if category_id == "grievance":
         return [
-            item("Total grievances", "total_grievances", icon="message-alert"),
-            item("Awaiting action", "awaiting_action", hint=f"{row.get('new_this_week', '—')} new this week", icon="clock", tone="warn"),
+            item("Total grievances", "total", icon="message-alert"),
+            item("Awaiting action", "awaiting_action", hint=f"{deltas.get('awaiting_action', row.get('new_this_week', '—'))} new this week", icon="clock", tone="warn"),
             item("Resolved", "resolved", icon="check", tone="good"),
             item("Escalated", "escalated", icon="flag", tone="danger"),
         ]
@@ -191,7 +224,7 @@ def category_kpis_from_payload(category_id: str, data: Any) -> list[dict]:
             item("Registered farmers", "total_farmers", icon="users"),
             item("Female farmers", "female_farmers", icon="user"),
             item("Total land", "total_land_size", icon="map"),
-            item("Household heads", "household_heads", icon="home"),
+            item("Farmers with ID", "farmers_with_id", icon="check"),
         ]
     if category_id == "livestock":
         return [
@@ -206,6 +239,31 @@ def category_kpis_from_payload(category_id: str, data: Any) -> list[dict]:
             item("Farmers", "farmers", icon="users"),
             item("Registrations", "registrations", icon="file"),
             item("Crop types", "crop_types", icon="wheat"),
+        ]
+    if category_id == "da-field-work":
+        return [
+            item("Visits planned", "planned", icon="calendar"),
+            item("Completed", "completed", icon="check", tone="good"),
+            item("Missed", "missed", icon="flag", tone="danger"),
+            item("Farmers reached", "farmers_reached", icon="users"),
+        ]
+    if category_id == "messaging":
+        return [
+            item("Messages accepted", "accepted", icon="mail"),
+            item("Delivered", "delivered", icon="check", tone="good"),
+            item("Failed", "failed", icon="flag", tone="danger"),
+            item("Waiting", "open", icon="clock", tone="warn"),
+        ]
+    if category_id == "partner-management":
+        return [item("Partners", "count", icon="users")]
+    if category_id == "consent":
+        return [item("Assisted consent requests", "total", icon="file")]
+    if category_id == "sandbox":
+        return [
+            item("Participants", "counters.total_participants", icon="users"),
+            item("In production", "counters.prod_participants", icon="check", tone="good"),
+            item("API calls today", "counters.api_calls_today", icon="bar-chart"),
+            item("API calls this month", "counters.api_calls_month", icon="trending-up"),
         ]
     # generic
     nums = [k for k, v in row.items() if isinstance(v, (int, float))][:4]

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Chart } from 'vue-chartjs'
 import { ArcElement, Chart as ChartJS, DoughnutController, Tooltip } from 'chart.js'
+import { cssVar, themeVersion } from '../../utils/theme'
 
 ChartJS.register(ArcElement, DoughnutController, Tooltip)
 
@@ -14,8 +15,9 @@ const props = defineProps({
 })
 
 const tone = computed(() => {
+  themeVersion.value // re-read colour tokens when the theme changes
   const p = props.value / props.max
-  return p >= 0.75 ? '#1B7A4E' : p >= 0.5 ? '#F2B84B' : '#C8553D'
+  return cssVar(p >= 0.75 ? '--status-good' : p >= 0.5 ? '--status-mid' : '--status-bad')
 })
 
 const data = computed(() => ({
@@ -23,7 +25,7 @@ const data = computed(() => ({
   datasets: [
     {
       data: [props.value, Math.max(props.max - props.value, 0)],
-      backgroundColor: [tone.value, '#EEF0F3'],
+      backgroundColor: [tone.value, cssVar('--chart-track')],
       borderWidth: 0,
       borderRadius: 8,
     },
@@ -51,8 +53,8 @@ const options = {
         <span class="of">/ {{ max }}</span>
       </div>
     </div>
-    <p v-if="label && !mini" class="lbl">{{ label }}</p>
-    <p v-if="caption && !mini" class="cap">{{ caption }}</p>
+    <p v-if="label && !mini" class="lbl">{{ $tx(label) }}</p>
+    <p v-if="caption && !mini" class="cap">{{ $tx(caption) }}</p>
   </div>
 </template>
 

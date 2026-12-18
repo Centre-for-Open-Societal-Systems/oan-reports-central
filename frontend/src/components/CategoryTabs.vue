@@ -6,7 +6,7 @@ defineProps({ active: { type: String, default: null } })
 </script>
 
 <template>
-  <nav class="tabs" aria-label="Report categories">
+  <nav class="tabs" :aria-label="$tx('Report categories')">
     <RouterLink
       v-for="c in CATEGORIES"
       :key="c.id"
@@ -16,7 +16,7 @@ defineProps({ active: { type: String, default: null } })
       :aria-current="active === c.id ? 'page' : undefined"
     >
       <AppIcon :name="c.icon" :size="17" />
-      <span class="lbl">{{ c.label }}</span>
+      <span class="lbl">{{ $tx(c.label) }}</span>
       <span class="count">{{ categoryCount(c.id) }}</span>
     </RouterLink>
   </nav>
@@ -56,7 +56,7 @@ defineProps({ active: { type: String, default: null } })
   bottom: -1px;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: var(--orange-500);
+  background: var(--highlight-500);
   transform: scaleX(0);
   transition: transform 0.22s ease;
 }
@@ -74,7 +74,7 @@ defineProps({ active: { type: String, default: null } })
 }
 
 .tab.on svg {
-  color: var(--green-600);
+  color: var(--brand-600);
 }
 
 .count {
@@ -89,7 +89,7 @@ defineProps({ active: { type: String, default: null } })
 }
 
 .tab.on .count {
-  background: var(--green-50);
-  color: var(--green-700);
+  background: var(--brand-50);
+  color: var(--brand-700);
 }
 </style>

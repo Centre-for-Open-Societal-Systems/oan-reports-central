@@ -27,13 +27,13 @@ function badgeClass(v) {
     <table class="table">
       <thead>
         <tr>
-          <th v-for="c in cols" :key="c.key" :class="{ num: isNum(c) }">{{ c.label }}</th>
+          <th v-for="c in cols" :key="c.key" :class="{ num: isNum(c) }">{{ $tx(c.label) }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(row, i) in visible" :key="i">
           <td v-for="c in cols" :key="c.key" :class="{ num: isNum(c) }">
-            <span v-if="c.format === 'badge'" class="badge" :class="badgeClass(row[c.key])">{{ row[c.key] }}</span>
+            <span v-if="c.format === 'badge'" class="badge" :class="badgeClass(row[c.key])">{{ $tx(row[c.key]) }}</span>
             <template v-else>{{ c.format ? fmtValue(row[c.key], c.format) : row[c.key] }}</template>
           </td>
         </tr>

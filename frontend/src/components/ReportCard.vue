@@ -12,38 +12,34 @@ const props = defineProps({
   showCategory: Boolean,
 })
 
-// Prefer a spec embedded in the catalog payload; otherwise lazily fetch /data once per report.
-const inlineSpec = computed(() => props.report.preview_spec || props.report.widgets?.find((w) => w?.spec)?.spec || null)
 const preview = computed(() => getPreview(props.report.id))
-const spec = computed(() => inlineSpec.value || preview.value.spec)
-const loadingPreview = computed(() => !inlineSpec.value && ['idle', 'loading'].includes(preview.value.status))
+const spec = computed(() => preview.value.spec)
+const loadingPreview = computed(() => ['idle', 'loading'].includes(preview.value.status))
 const count = computed(() => specCountLabel(spec.value))
 const category = computed(() => getCategory(props.report.category))
 
-onMounted(() => {
-  if (!inlineSpec.value) loadPreview(props.report.id)
-})
+onMounted(() => loadPreview(props.report.id))
 </script>
 
 <template>
   <RouterLink :to="{ name: 'report-detail', params: { reportId: report.id } }" class="rcard" :class="view">
     <div class="head">
       <div class="titles">
-        <span v-if="report.tag" class="tag">{{ report.tag }}</span>
-        <h3 class="title">{{ report.title }}</h3>
-        <p v-if="view === 'list'" class="desc">{{ report.description }}</p>
-        <span v-if="showCategory && category" class="cat">{{ category.label }}</span>
+        <span v-if="report.tag" class="tag">{{ $tx(report.tag) }}</span>
+        <h3 class="title">{{ $tx(report.title) }}</h3>
+        <p v-if="view === 'list'" class="desc">{{ $tx(report.description) }}</p>
+        <span v-if="showCategory && category" class="cat">{{ $tx(category.label) }}</span>
       </div>
       <span class="go" aria-hidden="true"><AppIcon name="arrow-up-right" :size="16" :stroke="2.2" /></span>
     </div>
 
     <div v-if="view === 'grid'" class="preview">
       <SpecView v-if="spec" :spec="spec" mini />
-      <div v-else class="no-prev">{{ loadingPreview ? 'Loading preview…' : 'No preview available' }}</div>
+      <div v-else class="no-prev">{{ $tx(loadingPreview ? 'Loading preview…' : 'No preview available') }}</div>
     </div>
 
     <div class="foot">
-      <span class="f-item"><AppIcon name="clock" :size="13" /> {{ report.frequency || 'On demand' }}</span>
+      <span class="f-item"><AppIcon name="clock" :size="13" /> {{ $tx(report.frequency || 'On demand') }}</span>
       <span class="f-item">{{ count }}</span>
     </div>
   </RouterLink>
@@ -77,8 +73,8 @@ onMounted(() => {
 
 .rcard:hover {
   transform: translateY(-3px);
-  border-color: #cfe6d9;
-  box-shadow: 0 14px 30px -14px rgba(22, 101, 52, 0.35);
+  border-color: var(--brand-border-soft);
+  box-shadow: 0 14px 30px -14px rgba(var(--brand-700-rgb), 0.35);
 }
 
 .head {
@@ -118,14 +114,14 @@ onMounted(() => {
   border-radius: 10px;
   border: 1px solid var(--border);
   color: var(--text-2);
-  background: #fff;
+  background: var(--surface);
   transition: all 0.18s;
 }
 
 .rcard:hover .go {
-  background: var(--green-600);
-  border-color: var(--green-600);
-  color: #fff;
+  background: var(--brand-600);
+  border-color: var(--brand-600);
+  color: var(--on-brand);
   transform: rotate(45deg);
 }
 
@@ -161,7 +157,7 @@ onMounted(() => {
   gap: 6px;
 }
 
-/* ----- list layout ----- */
+/* list layout */
 .rcard.list {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

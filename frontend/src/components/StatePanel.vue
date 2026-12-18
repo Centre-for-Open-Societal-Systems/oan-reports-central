@@ -14,11 +14,11 @@ defineEmits(['retry'])
   <div class="empty card state" :class="[kind, { compact }]" :role="kind === 'error' ? 'alert' : 'status'">
     <span v-if="kind === 'loading'" class="spinner" aria-hidden="true" />
     <AppIcon v-else :name="kind === 'error' ? 'info' : 'database'" :size="28" />
-    <h3>{{ title || (kind === 'loading' ? 'Loading…' : kind === 'error' ? 'Something went wrong' : 'Nothing here yet') }}</h3>
-    <p v-if="message">{{ message }}</p>
+    <h3>{{ $tx(title || (kind === 'loading' ? 'Loading…' : kind === 'error' ? 'Something went wrong' : 'Nothing here yet')) }}</h3>
+    <p v-if="message">{{ $tx(message) }}</p>
     <div v-if="$slots.default || kind === 'error'" class="actions">
       <slot />
-      <button v-if="kind === 'error'" class="btn" @click="$emit('retry')">Try again</button>
+      <button v-if="kind === 'error'" class="btn" @click="$emit('retry')">{{ $tx('Try again') }}</button>
     </div>
   </div>
 </template>
@@ -49,7 +49,7 @@ defineEmits(['retry'])
   height: 26px;
   border-radius: 50%;
   border: 3px solid var(--border);
-  border-top-color: var(--green-600);
+  border-top-color: var(--brand-600);
   animation: spin 0.8s linear infinite;
 }
 

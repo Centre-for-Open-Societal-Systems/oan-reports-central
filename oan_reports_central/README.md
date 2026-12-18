@@ -21,10 +21,3 @@ cd frontend
 npm install
 npm run dev
 ```
-
-Optional mock API (mirrors Postman chart endpoints with sample data):
-
-```bash
-python -m pip install fastapi uvicorn
-python mock_api/server.py
-```

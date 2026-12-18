@@ -15,12 +15,8 @@ import { formToPayload } from '../api/mappers'
 import { clearPreview, reloadCatalog } from './useCatalog'
 import { getReport as getCatalogReport } from '../data/reports_catalog'
 
-/* ----------------------------------------------------------------- reports
- * Custom AND edited system reports live on the server. These helpers wrap the API
- * and refresh the catalog cache; nothing about report definitions is kept in localStorage.
- */
+// Report definitions (custom and edited system ones) live on the server; each change refreshes the catalog.
 
-/** Create (no id) or PATCH (id) a report from the builder form model. Returns the saved report. */
 export async function saveReportForm(form) {
   const baseReport = form.sourceType === 'library' ? getCatalogReport(form.baseReportId) : undefined
   const payload = formToPayload(form, { baseReport })
@@ -36,15 +32,12 @@ export async function removeReport(id) {
   await reloadCatalog()
 }
 
-/** Restore a system report to its shipped defaults. Returns the restored report. */
 export async function restoreReport(id) {
   const restored = await resetReport(id)
   clearPreview(id)
   await reloadCatalog()
   return restored
 }
-
-/* ---------------------------------------------------------------- schedule */
 
 export const schedules = reactive({ items: [], loading: false, loaded: false, error: '' })
 
@@ -63,8 +56,7 @@ export async function loadSchedules({ force = false } = {}) {
 }
 
 async function commitSchedules(next) {
-  const saved = await saveSchedules(next)
-  schedules.items = saved.length || !next.length ? saved : next
+  schedules.items = await saveSchedules(next)
 }
 
 export const addSchedule = (item) => commitSchedules([{ ...item, id: uid('sc'), active: true }, ...schedules.items])
@@ -72,10 +64,7 @@ export const removeSchedule = (id) => commitSchedules(schedules.items.filter((x)
 export const toggleSchedule = (id) =>
   commitSchedules(schedules.items.map((x) => (x.id === id ? { ...x, active: !x.active } : x)))
 
-/* ---------------------------------------------------------------- settings
- * Server is the source of truth; the last-known copy is cached in localStorage so the
- * top bar / default category don't flash before the API answers.
- */
+// Settings come from the server; the last copy is cached so the top bar doesn't flash defaults.
 
 export const defaultSettings = () => ({
   name: 'Report Center user',
@@ -115,9 +104,7 @@ export async function persistSettings(next) {
   settings.value = { ...defaultSettings(), ...next, ...saved }
 }
 
-/* -------------------------------------------------------- map configuration
- * UI preference only (browser-local).
- */
+// Map settings are kept in the browser only.
 
 export const mapSettings = persistedRef('oan.map-settings.v1', {
   zone: { metric: 'farmers', palette: 'green', classes: 5, labels: true, codes: false },

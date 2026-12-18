@@ -16,8 +16,9 @@ import {
   PointElement,
   Tooltip,
 } from 'chart.js'
-import { PALETTE } from '../../utils/specHelpers'
+import { chartPalette, cssVar, resolveColor, themeVersion, withAlpha } from '../../utils/theme'
 import { fmtTick, fmtValue } from '../../utils/format'
+import { locale, tx } from '../../i18n'
 
 ChartJS.register(
   ArcElement,
@@ -35,7 +36,7 @@ ChartJS.register(
 )
 
 ChartJS.defaults.font.family = "'DM Sans', ui-sans-serif, system-ui, sans-serif"
-ChartJS.defaults.color = '#6b7280'
+ChartJS.defaults.color = cssVar('--chart-text')
 
 const props = defineProps({
   type: { type: String, default: 'bar' }, // bar | line | doughnut
@@ -62,11 +63,11 @@ const centerText = {
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#111827'
+    ctx.fillStyle = cssVar('--chart-text-strong')
     ctx.font = `600 ${o.valueSize}px Fraunces, Georgia, serif`
     ctx.fillText(o.value, x, y - (o.text ? o.valueSize * 0.28 : 0))
     if (o.text) {
-      ctx.fillStyle = '#6b7280'
+      ctx.fillStyle = cssVar('--chart-text')
       ctx.font = `500 ${o.textSize}px 'DM Sans', sans-serif`
       ctx.fillText(o.text, x, y + o.valueSize * 0.72)
     }
@@ -74,28 +75,29 @@ const centerText = {
   },
 }
 
-const alpha = (hex, a) => {
-  const n = parseInt(hex.slice(1), 16)
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
-}
+const alpha = withAlpha
 
 const isDoughnut = computed(() => props.type === 'doughnut')
 
 const data = computed(() => {
+  themeVersion.value // re-read colour tokens when the theme changes
+  locale.value
+  const PALETTE = chartPalette()
+  const onSeries = cssVar('--chart-on-series')
   const mini = props.mini
   const single = props.datasets.length === 1
   return {
     labels: props.labels,
     datasets: props.datasets.map((d, i) => {
-      const color = d.color || PALETTE[i % PALETTE.length]
+      const color = resolveColor(d.color) || PALETTE[i % PALETTE.length]
       const kind = d.type || props.type
 
       if (kind === 'doughnut') {
         return {
-          label: d.label,
+          label: tx(d.label),
           data: d.data,
-          backgroundColor: props.colors || props.labels.map((_, k) => PALETTE[k % PALETTE.length]),
-          borderColor: '#fff',
+          backgroundColor: props.colors?.map(resolveColor) || props.labels.map((_, k) => PALETTE[k % PALETTE.length]),
+          borderColor: onSeries,
           borderWidth: mini ? 1.5 : 3,
           hoverOffset: mini ? 0 : 6,
         }
@@ -104,7 +106,7 @@ const data = computed(() => {
       if (kind === 'line') {
         return {
           type: d.type,
-          label: d.label,
+          label: tx(d.label),
           data: d.data,
           borderColor: color,
           backgroundColor: alpha(color, d.type ? 0 : 0.12),
@@ -113,20 +115,20 @@ const data = computed(() => {
           fill: !d.type && single,
           pointRadius: mini ? 0 : 4,
           pointHoverRadius: 6,
-          pointBackgroundColor: '#fff',
+          pointBackgroundColor: onSeries,
           pointBorderColor: color,
           pointBorderWidth: 2,
           order: d.type ? 0 : 1,
         }
       }
 
-      const useColors = single && props.colors
+      const useColors = single && props.colors?.map(resolveColor)
       return {
         type: d.type,
-        label: d.label,
+        label: tx(d.label),
         data: d.data,
-        backgroundColor: useColors ? props.colors : color,
-        hoverBackgroundColor: useColors ? props.colors : color,
+        backgroundColor: useColors || color,
+        hoverBackgroundColor: useColors || color,
         borderRadius: props.stacked ? 0 : mini ? 3 : 7,
         borderSkipped: false,
         maxBarThickness: mini ? 22 : 46,
@@ -139,13 +141,14 @@ const data = computed(() => {
 })
 
 const options = computed(() => {
+  themeVersion.value // re-read colour tokens when the theme changes
   const mini = props.mini
   const horizontal = props.indexAxis === 'y'
   const multi = props.datasets.length > 1
 
   const tooltip = {
     enabled: !mini,
-    backgroundColor: '#111827',
+    backgroundColor: cssVar('--chart-tooltip-bg'),
     padding: 10,
     cornerRadius: 8,
     titleFont: { weight: '600' },
@@ -164,6 +167,7 @@ const options = computed(() => {
   }
 
   const base = {
+    color: cssVar('--chart-text'),
     responsive: true,
     maintainAspectRatio: false,
     animation: mini ? false : { duration: 600 },
@@ -204,7 +208,7 @@ const options = computed(() => {
     stacked: props.stacked,
     display: !mini,
     border: { display: false },
-    grid: { color: '#eef0f3', drawTicks: false },
+    grid: { color: cssVar('--chart-grid'), drawTicks: false },
     ticks: { padding: 8, callback: (v) => fmtTick(v, props.format), maxTicksLimit: 6 },
   }
   const catAxis = {

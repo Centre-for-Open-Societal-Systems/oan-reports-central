@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppSidebar from './components/AppSidebar.vue'
 import AppTopbar from './components/AppTopbar.vue'
 import AppIcon from './components/AppIcon.vue'
@@ -9,20 +9,28 @@ import { loadCatalog } from './composables/useCatalog'
 import { loadSettings } from './composables/useStores'
 
 const route = useRoute()
+const router = useRouter()
 const sidebarOpen = ref(false)
 watch(
   () => route.fullPath,
   () => (sidebarOpen.value = false),
 )
 
-onMounted(() => {
+// The sign-in page has no shell and needs no report data.
+let loaded = false
+function loadData() {
+  if (loaded || route.meta.bare) return
+  loaded = true
   loadCatalog()
   loadSettings()
-})
+}
+onMounted(() => router.isReady().then(loadData))
+watch(() => route.meta.bare, loadData)
 </script>
 
 <template>
-  <div class="shell">
+  <RouterView v-if="route.meta.bare" />
+  <div v-else class="shell">
     <AppSidebar :open="sidebarOpen" @close="sidebarOpen = false" />
     <div class="main">
       <AppTopbar @toggle-sidebar="sidebarOpen = !sidebarOpen" />
@@ -34,7 +42,7 @@ onMounted(() => {
     <Transition name="toast">
       <div v-if="toast" :key="toast.id" class="toast" :class="toast.tone" role="status">
         <AppIcon :name="toast.tone === 'success' ? 'check' : 'info'" :size="16" />
-        {{ toast.message }}
+        {{ $tx(toast.message) }}
       </div>
     </Transition>
   </div>
@@ -69,13 +77,13 @@ onMounted(() => {
   padding: 12px 18px;
   border-radius: 12px;
   background: var(--text);
-  color: #fff;
+  color: var(--on-dark);
   font-weight: 600;
   box-shadow: var(--shadow-lg);
 }
 
 .toast.success svg {
-  color: #6ee7a8;
+  color: var(--brand-300);
 }
 
 .toast-enter-active,

@@ -1,0 +1,304 @@
+/* ==========================================================================
+   OpenAgriNet Report Center — colour tokens
+   --------------------------------------------------------------------------
+   This is the ONLY file in the frontend that may contain colour values
+   (hex, rgb(), named colours). Components, views and JS use these tokens:
+
+     CSS  ->  color: var(--text);   box-shadow: 0 0 0 3px rgba(var(--brand-600-rgb), 0.16);
+     JS   ->  import { cssVar, chartPalette } from '@/utils/theme'
+
+   `npm run check:colors` (run by `npm run build`) fails if a colour literal
+   appears anywhere else in src/.
+
+   Themes: ATI (Default) is the base (:root); Harvest Light and Blue Nile override
+   every token under [data-theme="<id>"] on <html> (see src/utils/theme.js).
+   ATI and Blue Nile come from the Figma "Skin" collection; Harvest Light keeps
+   the Report Center's original palette.
+   ========================================================================== */
+
+/* ---- ATI (Default) ---- */
+:root,
+[data-theme='ati'] {
+  --brand-900: #004823;
+  --brand-800: #00562a;
+  --brand-700: #00632f;
+  --brand-600: #008240;
+  --brand-500: #26955d;
+  --brand-300: #8cc7a9;
+  --brand-100: #cce6d9;
+  --brand-50: #e3f4ea;
+  --brand-700-rgb: 0, 99, 47;
+  --brand-600-rgb: 0, 130, 64;
+  --brand-500-rgb: 38, 149, 93;
+  --brand-border: #b2dac6;
+  --brand-border-soft: #cce6d9;
+  --brand-border-faint: #e0f0e8;
+  --brand-border-dashed: #b0cbc2;
+  --brand-tint: #f5faf7;
+  --brand-tint-2: #f4f9f6;
+  --brand-tint-3: #f6fbf8;
+  --brand-tint-row: #f9fcfa;
+  --brand-tint-bg-top: #e7f0ed;
+  --brand-tint-shimmer: #f2f9f5;
+  --brand-tint-neutral: #e2eee9;
+  --highlight-500: #faa819;
+  --highlight-50: #fef2dc;
+  --highlight-500-rgb: 250, 168, 25;
+  --text: #1a1d1a;
+  --text-2: #434643;
+  --muted: #6b6f76;
+  --muted-2: #9fa1a6;
+  --border: #e6e8eb;
+  --border-strong: #d4d5d8;
+  --border-soft: #f1f2f4;
+  --surface: #ffffff;
+  --surface-hover: #fafafb;
+  --surface-subtle: #fbfcfc;
+  --surface-pressed: #eeeff1;
+  --sidebar: #ffffff;
+  --bg: #f6f7f8;
+  --on-brand: #ffffff;
+  --on-dark: #ffffff;
+  --text-rgb: 26, 29, 26;
+  --bg-rgb: 246, 247, 248;
+  --border-rgb: 230, 232, 235;
+  --shade-rgb: 0, 0, 0;
+  --danger: #db2727;
+  --danger-50: #fbe3e3;
+  --danger-border: #f2b3b3;
+  --warn: #8a5c0e;
+  --warn-50: #fef2dc;
+  --info: #2a8fa0;
+  --info-50: #e5f2f4;
+  --badge-system-bg: #e5f6f9;
+  --badge-system-fg: #325c63;
+  --chart-1: #009147;
+  --chart-2: #faa819;
+  --chart-3: #6fccdd;
+  --chart-4: #625641;
+  --chart-5: #91ac34;
+  --chart-6: #00632f;
+  --chart-7: #ffdb00;
+  --chart-8: #db2727;
+  --series-1: #009147;
+  --series-2: #faa819;
+  --series-3: #6fccdd;
+  --series-4: #625641;
+  --series-5: #91ac34;
+  --series-6: #00632f;
+  --series-7: #ffdb00;
+  --status-good: #009147;
+  --status-mid: #faa819;
+  --status-bad: #db2727;
+  --chart-grid: #f1f2f4;
+  --chart-track: #f1f2f4;
+  --chart-text: #6b6f76;
+  --chart-text-strong: #1a1d1a;
+  --chart-tooltip-bg: #1a1d1a;
+  --chart-on-series: #ffffff;
+  --map-green-from: rgb(227, 244, 234);
+  --map-green-to: rgb(0, 72, 35);
+  --map-orange-from: rgb(254, 242, 220);
+  --map-orange-to: rgb(125, 84, 12);
+  --map-teal-from: rgb(233, 247, 250);
+  --map-teal-to: rgb(50, 92, 99);
+}
+
+/* ---- Harvest Light ---- */
+[data-theme='harvest-light'] {
+  /* ---- Brand (primary) ---- */
+  --brand-900: #0f4d31;
+  --brand-800: #145c3b;
+  --brand-700: #166534;
+  --brand-600: #1b7a4e;
+  --brand-500: #2a9560;
+  --brand-300: #6ee7a8;
+  --brand-100: #d3ecdf;
+  --brand-50: #e8f5ee;
+  --brand-700-rgb: 22, 101, 52;
+  --brand-600-rgb: 27, 122, 78;
+  --brand-500-rgb: 42, 149, 96;
+
+  /* Brand-tinted borders and surfaces */
+  --brand-border: #b9dcc9;
+  --brand-border-soft: #cfe6d9;
+  --brand-border-faint: #e6f0ea;
+  --brand-border-dashed: #c5d5cb;
+  --brand-tint: #f6fbf8;
+  --brand-tint-2: #f6faf7;
+  --brand-tint-3: #f8fbf9;
+  --brand-tint-row: #fafdfb;
+  --brand-tint-bg-top: #f4faf6;
+  --brand-tint-shimmer: #f4f7f5;
+  --brand-tint-neutral: #eef2ef;
+
+  /* ---- Highlight (thin lines, secondary accent) ---- */
+  --highlight-500: #e67e22;
+  --highlight-50: #fdf1e4;
+  --highlight-500-rgb: 230, 126, 34;
+
+  /* ---- Neutrals ---- */
+  --text: #111827;
+  --text-2: #374151;
+  --muted: #6b7280;
+  --muted-2: #9ca3af;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --border-soft: #eef0f3;
+  --surface: #ffffff;
+  --surface-hover: #f9fafb;
+  --surface-subtle: #fafbfc;
+  --surface-pressed: #eceff3;
+  --sidebar: #f7f8fa;
+  --bg: #fbfaf6;
+  --on-brand: #ffffff;
+  --on-dark: #ffffff;
+  --text-rgb: 17, 24, 39;
+  --bg-rgb: 251, 250, 246;
+  --border-rgb: 229, 231, 235;
+  --shade-rgb: 0, 0, 0;
+
+  /* ---- Semantic ---- */
+  --danger: #c2410c;
+  --danger-50: #fdebe3;
+  --danger-border: #f5c9b6;
+  --warn: #b45309;
+  --warn-50: #fef3c7;
+  --info: #1d6fa5;
+  --info-50: #e3f1fa;
+  --badge-system-bg: #eef2ff;
+  --badge-system-fg: #3730a3;
+
+
+  /* ---- Charts: series palette, in order ---- */
+  --chart-1: #1b7a4e;
+  --chart-2: #e67e22;
+  --chart-3: #2f9e8f;
+  --chart-4: #f2b84b;
+  --chart-5: #5b8db8;
+  --chart-6: #8e6bbf;
+  --chart-7: #52b788;
+  --chart-8: #c8553d;
+  /* Custom-report builder series (utils/dynamicData.js) */
+  --series-1: #1b7a4e;
+  --series-2: #e67e22;
+  --series-3: #1d6fa5;
+  --series-4: #7c3aed;
+  --series-5: #be123c;
+  --series-6: #0f766e;
+  --series-7: #a16207;
+  /* Status / score scale (gauge) */
+  --status-good: #1b7a4e;
+  --status-mid: #f2b84b;
+  --status-bad: #c8553d;
+  /* Chart chrome */
+  --chart-grid: #eef0f3;
+  --chart-track: #eef0f3;
+  --chart-text: #6b7280;
+  --chart-text-strong: #111827;
+  --chart-tooltip-bg: #111827;
+  --chart-on-series: #ffffff;
+
+  /* ---- Map choropleth ramps (from -> to) ---- */
+  --map-green-from: rgb(232, 245, 238);
+  --map-green-to: rgb(15, 77, 49);
+  --map-orange-from: rgb(253, 241, 228);
+  --map-orange-to: rgb(168, 76, 8);
+  --map-teal-from: rgb(227, 243, 241);
+  --map-teal-to: rgb(17, 94, 87);
+}
+
+/* ---- Blue Nile ---- */
+[data-theme='blue-nile'] {
+  --brand-900: #1e2e63;
+  --brand-800: #243777;
+  --brand-700: #26398a;
+  --brand-600: #3654b4;
+  --brand-500: #546ebf;
+  --brand-300: #a5b2dd;
+  --brand-100: #d7ddf0;
+  --brand-50: #e9edfb;
+  --brand-700-rgb: 38, 57, 138;
+  --brand-600-rgb: 54, 84, 180;
+  --brand-500-rgb: 84, 110, 191;
+  --brand-border: #c3cce8;
+  --brand-border-soft: #d7ddf0;
+  --brand-border-faint: #e7eaf6;
+  --brand-border-dashed: #bac2d8;
+  --brand-tint: #f7f8fc;
+  --brand-tint-2: #f6f7fc;
+  --brand-tint-3: #f8f9fc;
+  --brand-tint-row: #fafbfd;
+  --brand-tint-bg-top: #eaecf5;
+  --brand-tint-shimmer: #f5f6fb;
+  --brand-tint-neutral: #e6e9f3;
+  --highlight-500: #f0643c;
+  --highlight-50: #fde9e2;
+  --highlight-500-rgb: 240, 100, 60;
+  --text: #151a2d;
+  --text-2: #3f4353;
+  --muted: #696f80;
+  --muted-2: #9ea1ac;
+  --border: #e4e7ee;
+  --border-strong: #d2d5db;
+  --border-soft: #f0f2f6;
+  --surface: #ffffff;
+  --surface-hover: #f9fafb;
+  --surface-subtle: #fbfbfd;
+  --surface-pressed: #eceef3;
+  --sidebar: #ffffff;
+  --bg: #f5f6f9;
+  --on-brand: #ffffff;
+  --on-dark: #ffffff;
+  --text-rgb: 21, 26, 45;
+  --bg-rgb: 245, 246, 249;
+  --border-rgb: 228, 231, 238;
+  --shade-rgb: 0, 0, 0;
+  --danger: #cc4a42;
+  --danger-50: #fae5e3;
+  --danger-border: #edc0bd;
+  --warn: #774e18;
+  --warn-50: #fbefdc;
+  --info: #3654b4;
+  --info-50: #e7eaf6;
+  --badge-system-bg: #e8ecfa;
+  --badge-system-fg: #394467;
+  --chart-1: #3654b4;
+  --chart-2: #f5ae63;
+  --chart-3: #7f98e6;
+  --chart-4: #9ca2b2;
+  --chart-5: #bcc8f5;
+  --chart-6: #26398a;
+  --chart-7: #ac7a45;
+  --chart-8: #cc4a42;
+  --series-1: #3654b4;
+  --series-2: #f5ae63;
+  --series-3: #7f98e6;
+  --series-4: #9ca2b2;
+  --series-5: #bcc8f5;
+  --series-6: #26398a;
+  --series-7: #ac7a45;
+  --status-good: #2c8f60;
+  --status-mid: #d98d2b;
+  --status-bad: #cc4a42;
+  --chart-grid: #f0f2f6;
+  --chart-track: #f0f2f6;
+  --chart-text: #696f80;
+  --chart-text-strong: #151a2d;
+  --chart-tooltip-bg: #151a2d;
+  --chart-on-series: #ffffff;
+  --map-green-from: rgb(233, 237, 251);
+  --map-green-to: rgb(30, 46, 99);
+  --map-orange-from: rgb(251, 239, 220);
+  --map-orange-to: rgb(108, 70, 22);
+  --map-teal-from: rgb(236, 240, 251);
+  --map-teal-to: rgb(57, 68, 103);
+}
+
+/* ---- Shared (derived from the theme tokens above) ---- */
+:root {
+  /* ---- Depth ---- */
+  --shadow-sm: 0 1px 2px rgba(var(--text-rgb), 0.05);
+  --shadow: 0 1px 3px rgba(var(--text-rgb), 0.06), 0 6px 18px -8px rgba(var(--text-rgb), 0.1);
+  --shadow-lg: 0 12px 32px -12px rgba(var(--text-rgb), 0.22);
+}

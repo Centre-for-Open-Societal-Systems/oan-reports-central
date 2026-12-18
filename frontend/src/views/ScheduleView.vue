@@ -102,20 +102,20 @@ watch(
   <div class="page">
     <header class="page-header">
       <div>
-        <h1 class="page-title">Schedule</h1>
-        <p class="page-sub">Email any report on a recurring schedule. {{ activeCount }} of {{ schedules.items.length }} schedules are active.</p>
+        <h1 class="page-title">{{ $tx('Schedule') }}</h1>
+        <p class="page-sub">{{ $tx('Email any report on a recurring schedule.') }} {{ $tx('{active} of {total} schedules are active.', { active: activeCount, total: schedules.items.length }) }}</p>
       </div>
       <button class="btn btn-primary" @click="showForm = !showForm">
-        <AppIcon :name="showForm ? 'x' : 'plus'" :size="16" :stroke="2.4" /> {{ showForm ? 'Close' : 'New schedule' }}
+        <AppIcon :name="showForm ? 'x' : 'plus'" :size="16" :stroke="2.4" /> {{ showForm ? $tx('Close') : $tx('New schedule') }}
       </button>
     </header>
 
     <Transition name="slide">
       <form v-if="showForm" class="card new" @submit.prevent="submit">
-        <h2 class="card-title">New scheduled delivery</h2>
+        <h2 class="card-title">{{ $tx('New scheduled delivery') }}</h2>
         <div class="grid">
           <div class="field span2">
-            <label for="s-report">Report</label>
+            <label for="s-report">{{ $tx('Report') }}</label>
             <select id="s-report" v-model="form.reportId" class="select">
               <optgroup v-for="g in grouped" :key="g.id" :label="g.label">
                 <option v-for="r in g.reports" :key="r.id" :value="r.id">{{ r.title }}</option>
@@ -123,23 +123,23 @@ watch(
             </select>
           </div>
           <div class="field">
-            <label for="s-freq">Frequency</label>
+            <label for="s-freq">{{ $tx('Frequency') }}</label>
             <select id="s-freq" v-model="form.frequency" class="select">
               <option v-for="(_, f) in DAYS" :key="f">{{ f }}</option>
             </select>
           </div>
           <div class="field">
-            <label for="s-day">{{ form.frequency === 'Monthly' ? 'Day of month' : 'Day' }}</label>
+            <label for="s-day">{{ form.frequency === 'Monthly' ? $tx('Day of month') : $tx('Day') }}</label>
             <select id="s-day" v-model="form.day" class="select">
               <option v-for="d in DAYS[form.frequency]" :key="d">{{ d }}</option>
             </select>
           </div>
           <div class="field">
-            <label for="s-time">Time (EAT)</label>
+            <label for="s-time">{{ $tx('Time (EAT)') }}</label>
             <input id="s-time" v-model="form.time" type="time" class="input" />
           </div>
           <div class="field">
-            <label for="s-format">Format</label>
+            <label for="s-format">{{ $tx('Format') }}</label>
             <select id="s-format" v-model="form.format" class="select">
               <option>PDF</option>
               <option>XLSX</option>
@@ -147,7 +147,7 @@ watch(
             </select>
           </div>
           <div class="field span4">
-            <label for="s-rec">Recipients</label>
+            <label for="s-rec">{{ $tx('Recipients') }}</label>
             <input
               id="s-rec"
               v-model="form.recipients"
@@ -155,21 +155,21 @@ watch(
               :class="{ bad: tried && !emailsOk }"
               placeholder="name@organisation.org, other@organisation.org"
             />
-            <span v-if="tried && !emailsOk" class="err">Enter one or more valid email addresses, separated by commas.</span>
+            <span v-if="tried && !emailsOk" class="err">{{ $tx('Enter one or more valid email addresses, separated by commas.') }}</span>
           </div>
         </div>
         <div class="row">
-          <button class="btn btn-primary" type="submit" :disabled="busy || !form.reportId"><AppIcon name="calendar" :size="16" /> Create schedule</button>
-          <button class="btn" type="button" @click="showForm = false">Cancel</button>
+          <button class="btn btn-primary" type="submit" :disabled="busy || !form.reportId"><AppIcon name="calendar" :size="16" /> {{ $tx('Create schedule') }}</button>
+          <button class="btn" type="button" @click="showForm = false">{{ $tx('Cancel') }}</button>
         </div>
       </form>
     </Transition>
 
-    <StatePanel v-if="schedules.loading && !schedules.loaded" kind="loading" title="Loading schedules…" />
+    <StatePanel v-if="schedules.loading && !schedules.loaded" kind="loading" :title="$tx('Loading schedules…')" />
     <StatePanel
       v-else-if="schedules.error && !schedules.loaded"
       kind="error"
-      title="Could not load schedules"
+      :title="$tx('Could not load schedules')"
       :message="schedules.error"
       @retry="loadSchedules({ force: true })"
     />
@@ -179,11 +179,11 @@ watch(
         <table class="table">
           <thead>
             <tr>
-              <th>Report</th>
-              <th>Runs</th>
-              <th>Format</th>
-              <th>Recipients</th>
-              <th>Active</th>
+              <th>{{ $tx('Report') }}</th>
+              <th>{{ $tx('Runs') }}</th>
+              <th>{{ $tx('Format') }}</th>
+              <th>{{ $tx('Recipients') }}</th>
+              <th>{{ $tx('Active') }}</th>
               <th />
             </tr>
           </thead>
@@ -212,9 +212,9 @@ watch(
 
     <div v-else class="card empty">
       <AppIcon name="calendar" :size="28" />
-      <h3>Nothing scheduled</h3>
-      <p>Schedule a report to land in your inbox automatically.</p>
-      <button class="btn btn-primary" @click="showForm = true">New schedule</button>
+      <h3>{{ $tx('Nothing scheduled') }}</h3>
+      <p>{{ $tx('Schedule a report to land in your inbox automatically.') }}</p>
+      <button class="btn btn-primary" @click="showForm = true">{{ $tx('New schedule') }}</button>
     </div>
   </div>
 </template>
@@ -261,7 +261,7 @@ watch(
 }
 
 .rtitle:hover {
-  color: var(--green-700);
+  color: var(--brand-700);
 }
 
 .rcat {
@@ -292,7 +292,7 @@ tr.off td:not(:nth-last-child(-n + 2)) {
 .del:hover {
   background: var(--danger-50);
   color: var(--danger);
-  border-color: #f5c9b6;
+  border-color: var(--danger-border);
 }
 
 .slide-enter-active,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.services.upstream import chart_path
+
 CATEGORIES = [
     {
         "id": "access-to-credit",
@@ -43,7 +45,50 @@ CATEGORIES = [
         "kpi_chart_key": "grvKpis",
         "upstream_service": "grievance",
     },
+    {
+        "id": "da-field-work",
+        "label": "DA Field Work",
+        "description": "Farm visits planned, completed and missed by development agents.",
+        "icon": "map-pin",
+        "kpi_chart_key": "visits",
+        "upstream_service": "da",
+    },
+    {
+        "id": "messaging",
+        "label": "Messaging",
+        "description": "SMS and Telegram messages sent by OAN services, delivery and failures.",
+        "icon": "mail",
+        "kpi_chart_key": "msgKpis",
+        "upstream_service": "messaging",
+    },
+    {
+        "id": "partner-management",
+        "label": "Partner Management",
+        "description": "Partners registered on the DPI commons and their status.",
+        "icon": "user",
+        "kpi_chart_key": "partners",
+        "upstream_service": "partner",
+    },
+    {
+        "id": "consent",
+        "label": "Consent",
+        "description": "Data-access decisions and assisted consent verification.",
+        "icon": "check",
+        "kpi_chart_key": "verifications?limit=200",
+        "upstream_service": "consent",
+    },
+    {
+        "id": "sandbox",
+        "label": "Sandbox",
+        "description": "Sandbox participants, API traffic and API health.",
+        "icon": "dashboard",
+        "kpi_chart_key": "auth/dashboard",
+        "upstream_service": "sandbox",
+    },
 ]
+
+# Sandbox calls per partner, busiest first.
+TOP_PARTNERS = "api-usage?group_by=participant&limit=10"
 
 
 def _w_chart(title, chart_type, label_field, value_fields, **extra):
@@ -54,13 +99,14 @@ def _w_chart(title, chart_type, label_field, value_fields, **extra):
         "title": title,
         "label_field": label_field,
         "value_fields": value_fields,
-        "sort": extra.get("sort", "none"),
-        "limit": extra.get("limit", 0),
-        "stacked": extra.get("stacked", False),
+        "sort": "none",
+        "limit": 0,
+        "stacked": False,
+        **extra,
     }
 
 
-def _w_kpis(title, fields):
+def _w_kpis(title, fields, **source):
     return {
         "id": f"w-kpis-{title.lower().replace(' ', '-')[:32]}",
         "type": "kpis",
@@ -72,10 +118,11 @@ def _w_kpis(title, fields):
         "sort": "none",
         "limit": 0,
         "stacked": False,
+        **source,
     }
 
 
-def _w_table(title, columns):
+def _w_table(title, columns, **source):
     return {
         "id": f"w-table-{title.lower().replace(' ', '-')[:32]}",
         "type": "table",
@@ -87,6 +134,7 @@ def _w_table(title, columns):
         "sort": "none",
         "limit": 0,
         "stacked": False,
+        **source,
     }
 
 
@@ -106,7 +154,7 @@ def _report(
     api_endpoint="",
 ):
     primary = chart_keys[0] if chart_keys else ""
-    endpoint = api_endpoint or (f"/api/v1/charts/{primary}" if primary else "")
+    endpoint = api_endpoint or (chart_path(upstream_service, primary) if primary else "")
     return {
         "id": id,
         "category": category,
@@ -146,11 +194,14 @@ SYSTEM_REPORTS = [
                 "Programme KPIs",
                 [
                     "providers_onboarded",
+                    "farmers_enrolled",
                     "applications_total",
                     "loans_approved",
+                    "loan_value_requested",
                     "loan_value_approved",
                     "consents_approved",
                     "data_shares_delivered",
+                    "data_shares_failed",
                 ],
             )
         ],
@@ -163,24 +214,27 @@ SYSTEM_REPORTS = [
         "Credit Providers Onboarded",
         "Providers and Places",
         "Weekly",
-        "Which credit providers are live, piloting or still onboarding, with integration status and onboarding dates.",
+        "Which credit providers are live, piloting or still onboarding, with onboarding dates and activity.",
         chart_keys=["a2cProviders"],
         upstream_service="a2c",
         widgets=[
-            _w_table("Providers", ["short_name", "name", "status", "integration", "applications", "loans_approved"]),
+            _w_table(
+                "Providers",
+                [
+                    "short_name",
+                    "provider_type",
+                    "status",
+                    "onboarded_on",
+                    "consents_approved",
+                    "applications",
+                    "loans_approved",
+                    "loan_value",
+                    "share_faults",
+                ],
+                labels={"short_name": "Provider", "provider_type": "Type"},
+            ),
             _w_chart("Applications by provider", "bar", "short_name", ["applications", "loans_approved"]),
         ],
-    ),
-    _report(
-        "applications-by-credit-provider",
-        "access-to-credit",
-        "Applications by Credit Provider",
-        "Providers and Places",
-        "Daily",
-        "Loan applications received and loans approved by each credit provider.",
-        chart_keys=["a2cProviders"],
-        upstream_service="a2c",
-        widgets=[_w_chart("Applications vs approvals", "hbar", "short_name", ["applications", "loans_approved"], sort="desc")],
     ),
     _report(
         "credit-activity-by-location",
@@ -203,9 +257,13 @@ SYSTEM_REPORTS = [
         "Consent and Data Sharing",
         "Daily",
         "Farmer consent requests split into approved, pending and declined.",
-        chart_keys=["a2cConsentStatus"],
+        chart_keys=["a2cConsentStatus", "a2cProviders"],
         upstream_service="a2c",
-        widgets=[_w_chart("Consent status", "doughnut", "status", ["requests"])],
+        widgets=[
+            _w_chart("Consent status", "doughnut", "status", ["requests"]),
+            _w_chart("Consents by provider", "hbar", "short_name", ["consent_requests", "consents_approved"],
+                     sort="desc", chart_key="a2cProviders"),
+        ],
     ),
     _report(
         "loan-applications-by-status",
@@ -216,7 +274,10 @@ SYSTEM_REPORTS = [
         "Pipeline of loan applications with requested and approved values per status.",
         chart_keys=["a2cApplicationStatus"],
         upstream_service="a2c",
-        widgets=[_w_chart("Applications by status", "bar", "status", ["applications"])],
+        widgets=[
+            _w_chart("Applications by status", "bar", "status", ["applications"],
+                     table=["status", "applications", "requested_value", "approved_value"]),
+        ],
     ),
     _report(
         "loan-applications-by-product",
@@ -227,18 +288,24 @@ SYSTEM_REPORTS = [
         "Demand and approvals across loan products such as seasonal input and equipment loans.",
         chart_keys=["a2cLoanProducts"],
         upstream_service="a2c",
-        widgets=[_w_chart("By product", "hbar", "product", ["applications", "loans_approved"], sort="desc")],
+        widgets=[
+            _w_chart("By product", "hbar", "product", ["applications", "loans_approved"], sort="desc",
+                     table=["product", "applications", "loans_approved", "loan_value"]),
+        ],
     ),
     _report(
         "monthly-application-cohorts",
         "access-to-credit",
-        "Monthly Application Cohorts",
+        "Applications and Approvals by Month",
         "Applications",
         "Monthly",
         "Applications and approvals by month of submission.",
         chart_keys=["a2cLoanTrend"],
         upstream_service="a2c",
-        widgets=[_w_chart("Monthly cohorts", "line", "month", ["applications", "loans_approved"])],
+        widgets=[
+            _w_chart("By month", "line", "month_start", ["applications", "loans_approved"], months=["month_start"],
+                     table=["month_start", "applications", "loans_approved", "loan_value"], labels={"month_start": "Month"}),
+        ],
     ),
     _report(
         "application-decline-reasons",
@@ -250,17 +317,6 @@ SYSTEM_REPORTS = [
         chart_keys=["a2cDeclineReasons"],
         upstream_service="a2c",
         widgets=[_w_chart("Decline reasons", "hbar", "reason", ["applications"], sort="desc")],
-    ),
-    _report(
-        "data-sharing-delivery-status",
-        "access-to-credit",
-        "Data-Sharing Delivery Status",
-        "Consent and Data Sharing",
-        "Real-time",
-        "Delivery outcome of registry data shared with credit providers, by dataset.",
-        chart_keys=["a2cDataShares"],
-        upstream_service="a2c",
-        widgets=[_w_chart("Delivery by dataset", "bar", "dataset", ["delivered", "failed", "pending"], stacked=True)],
     ),
     _report(
         "data-sharing-exceptions",
@@ -286,7 +342,16 @@ SYSTEM_REPORTS = [
         widgets=[
             _w_kpis(
                 "Registry KPIs",
-                ["total_farmers", "female_farmers", "male_farmers", "total_land_size", "farmers_with_id", "household_heads"],
+                [
+                    "total_farmers",
+                    "female_farmers",
+                    "male_farmers",
+                    "total_land_size",
+                    "avg_farm_size",
+                    "farmers_with_owned_land",
+                    "farmers_with_id",
+                    "farmers_without_id",
+                ],
             )
         ],
         field_mapping={"mode": "object"},
@@ -380,7 +445,7 @@ SYSTEM_REPORTS = [
         "Holdings, keepers, animals and the number of species and breeds tracked.",
         chart_keys=["livestockKpis"],
         upstream_service="livestock",
-        widgets=[_w_kpis("Livestock KPIs", ["holdings", "keepers", "animals", "species_tracked", "breeds_tracked"])],
+        widgets=[_w_kpis("Livestock KPIs", ["holdings", "keepers", "female_keepers", "animals", "species_tracked", "breeds_tracked", "woredas_reporting"])],
         field_mapping={"mode": "object"},
         category_kpi_chart_key="livestockKpis",
     ),
@@ -391,9 +456,13 @@ SYSTEM_REPORTS = [
         "Herd",
         "Weekly",
         "Animal counts by species, with the leading breeds.",
-        chart_keys=["livestockBySpecies"],
+        chart_keys=["livestockBySpecies", "livestockByBreed"],
         upstream_service="livestock",
-        widgets=[_w_chart("By species", "hbar", "species", ["animals", "keepers"], sort="desc")],
+        widgets=[
+            _w_chart("By species", "hbar", "species", ["animals", "keepers"], sort="desc"),
+            _w_chart("Top breeds", "hbar", "breed", ["animals"], sort="desc", limit=10, chart_key="livestockByBreed"),
+            _w_table("Breeds", ["breed", "species", "animals"], chart_key="livestockByBreed"),
+        ],
     ),
     _report(
         "herd-health-and-vaccination",
@@ -404,19 +473,11 @@ SYSTEM_REPORTS = [
         "Reported health status and vaccination coverage across the herd.",
         chart_keys=["herdHealthSplit", "livestockVaccinationStatus"],
         upstream_service="livestock",
-        widgets=[_w_chart("Herd health", "doughnut", "health_status", ["animals"])],
+        widgets=[
+            _w_chart("Herd health", "doughnut", "health_status", ["animals"]),
+            _w_chart("Vaccination", "doughnut", "vaccination_status", ["animals"], chart_key="livestockVaccinationStatus"),
+        ],
         api_endpoint="/api/v1/charts/herdHealthSplit",
-    ),
-    _report(
-        "holding-approval-status",
-        "livestock",
-        "Holding Approval Status",
-        "Registration",
-        "Daily",
-        "Livestock holdings by registration state: active, dormant or closed.",
-        chart_keys=["livestockByState"],
-        upstream_service="livestock",
-        widgets=[_w_chart("Holding state", "bar", "state", ["holdings"])],
     ),
     _report(
         "keepers-by-location",
@@ -450,7 +511,7 @@ SYSTEM_REPORTS = [
         "Total area sown, farmers and registrations, with owned-area share.",
         chart_keys=["cropKpis"],
         upstream_service="crop",
-        widgets=[_w_kpis("Crop KPIs", ["total_area", "owned_area", "farmers", "registrations", "crop_types"])],
+        widgets=[_w_kpis("Crop KPIs", ["total_area", "owned_area", "farmers", "registrations", "crop_types", "woredas_reporting", "avg_plot_size"])],
         field_mapping={"mode": "object"},
         category_kpi_chart_key="cropKpis",
     ),
@@ -463,7 +524,7 @@ SYSTEM_REPORTS = [
         "Hectares sown for each crop type.",
         chart_keys=["cropAreaByCrop"],
         upstream_service="crop",
-        widgets=[_w_chart("Area by crop", "hbar", "crop", ["area"], sort="desc")],
+        widgets=[_w_chart("Area by crop", "hbar", "crop", ["area"], sort="desc", table=["crop", "area", "farmers"])],
     ),
     _report(
         "area-sown-by-location",
@@ -494,9 +555,12 @@ SYSTEM_REPORTS = [
         "Registration",
         "Weekly",
         "Crop registrations by status and by lifecycle stage.",
-        chart_keys=["cropByStatus"],
+        chart_keys=["cropByStatus", "cropByLifecycleStage"],
         upstream_service="crop",
-        widgets=[_w_chart("By status", "doughnut", "status", ["registrations"])],
+        widgets=[
+            _w_chart("By status", "doughnut", "status", ["registrations"]),
+            _w_chart("By lifecycle stage", "bar", "lifecycle_stage", ["registrations"], chart_key="cropByLifecycleStage"),
+        ],
     ),
     _report(
         "sowing-trend",
@@ -519,8 +583,10 @@ SYSTEM_REPORTS = [
         "Total, awaiting, resolved and escalated grievances at a glance.",
         chart_keys=["grvKpis"],
         upstream_service="grievance",
-        widgets=[_w_kpis("Grievance KPIs", ["total_grievances", "awaiting_action", "resolved", "escalated"])],
-        field_mapping={"mode": "object"},
+        widgets=[
+            _w_kpis("Grievance KPIs", ["total", "awaiting_action", "resolved", "escalated"],
+                    pivot=["metric", "value"], labels={"total": "Total grievances"})
+        ],
         category_kpi_chart_key="grvKpis",
     ),
     _report(
@@ -532,7 +598,7 @@ SYSTEM_REPORTS = [
         "Where every grievance sits in the workflow, from submitted to closed.",
         chart_keys=["grvStatusDistribution"],
         upstream_service="grievance",
-        widgets=[_w_chart("By status", "bar", "status", ["grievances"])],
+        widgets=[_w_chart("By status", "bar", "status", ["count"], labels={"count": "Grievances"})],
     ),
     _report(
         "grievances-by-category",
@@ -541,9 +607,13 @@ SYSTEM_REPORTS = [
         "Volume and Status",
         "Daily",
         "Grievances by topic such as inputs, land, credit and registry data.",
-        chart_keys=["grvByCategory"],
+        chart_keys=["grvByCategory", "grvAvgResolutionByCategory"],
         upstream_service="grievance",
-        widgets=[_w_chart("By category", "hbar", "category", ["grievances"], sort="desc")],
+        widgets=[
+            _w_chart("By category", "hbar", "category", ["count"], sort="desc", labels={"count": "Grievances"}),
+            _w_chart("Average days to resolve", "hbar", "category", ["avg_resolution_days"], sort="desc",
+                     chart_key="grvAvgResolutionByCategory"),
+        ],
     ),
     _report(
         "grievances-by-administrative-level",
@@ -554,7 +624,9 @@ SYSTEM_REPORTS = [
         "Grievances by the administrative level currently handling them.",
         chart_keys=["grvResolutionRateByRegion"],
         upstream_service="grievance",
-        widgets=[_w_chart("By region", "hbar", "region", ["filed", "resolved"], sort="desc")],
+        widgets=[
+            _w_chart("By region", "hbar", "region_name", ["total", "resolved"], sort="desc", labels={"total": "Filed"})
+        ],
     ),
     _report(
         "submission-and-resolution-throughput",
@@ -576,10 +648,13 @@ SYSTEM_REPORTS = [
         "Retained Backlog Trend",
         "Timeliness",
         "Monthly",
-        "Filed and resolved grievances against the open backlog carried forward.",
+        "Open grievances carried forward at the end of each month.",
         chart_keys=["grvNetBacklogTrend"],
         upstream_service="grievance",
-        widgets=[_w_chart("Backlog", "line", "period", ["filed", "resolved", "backlog"])],
+        widgets=[
+            _w_chart("Backlog", "line", "period", ["backlog"], table=["period", "submitted", "resolved", "backlog"],
+                     labels={"period": "Month"})
+        ],
     ),
     _report(
         "grievances-at-risk-of-sla-breach",
@@ -590,8 +665,7 @@ SYSTEM_REPORTS = [
         "Open grievances approaching, or past, their service-level deadline.",
         chart_keys=["grvSlaRisk"],
         upstream_service="grievance",
-        widgets=[_w_kpis("SLA risk", ["at_risk", "breached", "escalated"])],
-        field_mapping={"mode": "object"},
+        widgets=[_w_kpis("SLA risk", ["at_risk", "breached", "escalated"], pivot=["bucket", "count"])],
     ),
     _report(
         "grievance-performance-score",
@@ -605,10 +679,11 @@ SYSTEM_REPORTS = [
         widgets=[
             _w_kpis(
                 "Performance",
-                ["avg_resolution_days", "resolution_rate", "escalation_rate", "farmer_satisfaction"],
+                ["avg_resolution_time", "resolution_rate", "escalation_rate", "satisfaction"],
+                pivot=["metric", "value"],
+                labels={"avg_resolution_time": "Avg resolution days", "satisfaction": "Farmer satisfaction"},
             )
         ],
-        field_mapping={"mode": "object"},
     ),
     _report(
         "resolution-rate-by-region",
@@ -619,7 +694,11 @@ SYSTEM_REPORTS = [
         "Share of filed grievances resolved, by region.",
         chart_keys=["grvResolutionRateByRegion"],
         upstream_service="grievance",
-        widgets=[_w_chart("Resolution rate", "hbar", "region", ["resolution_rate"], sort="desc")],
+        widgets=[
+            _w_chart("Resolution rate", "hbar", "region_name", ["rate"], sort="desc",
+                     table=["region_name", "total", "resolved", "rate"],
+                     labels={"region_name": "Region", "total": "Filed", "rate": "Resolution rate"})
+        ],
     ),
     _report(
         "resolution-time-by-category",
@@ -627,31 +706,220 @@ SYSTEM_REPORTS = [
         "Resolution Time by Category",
         "Timeliness",
         "Weekly",
-        "Average days to resolve grievances in each category.",
+        "Grievances resolved on time and past their deadline, by category.",
         chart_keys=["grvCategoryResolution"],
         upstream_service="grievance",
-        widgets=[_w_chart("On time vs breached", "hbar", "category", ["on_time", "breached"], stacked=True)],
+        widgets=[
+            _w_chart("On time vs breached", "hbar", "category", ["resolved_on_time", "resolved_breached"], stacked=True,
+                     table=["category", "filed", "resolved", "resolved_on_time", "resolved_breached"],
+                     labels={"resolved_on_time": "On time", "resolved_breached": "Breached"})
+        ],
     ),
+    # ----- DA Field Work -----
     _report(
-        "oldest-open-grievances",
-        "grievance",
-        "Oldest Open Grievances",
-        "Timeliness",
-        "Real-time",
-        "The longest-running unresolved grievances that need attention first.",
-        chart_keys=["grvOldestOpen"],
-        upstream_service="grievance",
-        widgets=[_w_table("Oldest open", ["id", "category", "region", "age_days", "status"])],
-    ),
-    _report(
-        "pending-duplicates",
-        "grievance",
-        "Pending Duplicates",
-        "Performance",
+        "farm-visits-by-status",
+        "da-field-work",
+        "Farm Visits by Status",
+        "Visits",
         "Daily",
-        "Possible duplicate grievances waiting for a reviewer decision.",
-        chart_keys=["grvPendingDuplicates"],
-        upstream_service="grievance",
-        widgets=[_w_table("Pending duplicates", ["id", "category", "candidates", "status"])],
+        "Visits planned, completed, missed and rescheduled this month, and where visits are being missed.",
+        chart_keys=["visits", "visits?groupBy=woreda"],
+        upstream_service="da",
+        widgets=[
+            _w_kpis("Visit status", ["planned", "completed", "missed", "rescheduled", "in_progress", "cancelled"]),
+            _w_chart("Missed visits by woreda", "hbar", "woreda", ["missed"], sort="desc", limit=10,
+                     chart_key="visits?groupBy=woreda"),
+            _w_table("By woreda", ["woreda", "total", "completed", "missed", "rescheduled", "farmers_reached"],
+                     chart_key="visits?groupBy=woreda"),
+        ],
+        category_kpi_chart_key="visits",
+    ),
+    _report(
+        "visits-by-type",
+        "da-field-work",
+        "Visits by Type",
+        "Visits",
+        "Weekly",
+        "Crop survey, livestock survey, services, advisory and follow-up visits this month, by outcome.",
+        chart_keys=["visits?groupBy=visit_type"],
+        upstream_service="da",
+        widgets=[
+            _w_chart("Visits by type", "hbar", "visit_type", ["completed", "planned", "missed"], stacked=True),
+            _w_table("Visit types", ["visit_type", "total", "completed", "missed", "rescheduled", "farmers_reached"]),
+        ],
+    ),
+    _report(
+        "visits-per-da",
+        "da-field-work",
+        "Visits per DA",
+        "Visits",
+        "Weekly",
+        "Visits completed and missed by each development agent this month.",
+        chart_keys=["visits?groupBy=da_id"],
+        upstream_service="da",
+        widgets=[
+            _w_chart("Visits per DA", "hbar", "da_id", ["completed", "missed"], sort="desc", limit=15, stacked=True),
+            _w_table("Development agents", ["da_id", "total", "completed", "missed", "rescheduled", "farmers_reached"]),
+        ],
+    ),
+    _report(
+        "visit-trend-by-month",
+        "da-field-work",
+        "Visit Trend by Month",
+        "Trends",
+        "Monthly",
+        "Visits completed and missed each month over the last year.",
+        chart_keys=["visits?groupBy=month&from=-365d&to=today"],
+        upstream_service="da",
+        widgets=[
+            _w_chart("Visits by month", "line", "month", ["total", "completed", "missed"]),
+            _w_table("Monthly visits", ["month", "total", "completed", "missed", "farmers_reached"]),
+        ],
+    ),
+    # ----- Messaging -----
+    _report(
+        "messages-by-channel",
+        "messaging",
+        "Messages by Channel",
+        "Delivery",
+        "Daily",
+        "Messages sent over SMS and Telegram, how many were delivered and why the rest failed.",
+        chart_keys=["msgKpis", "msgTrend", "msgFailureReasons"],
+        upstream_service="messaging",
+        widgets=[
+            _w_kpis("Messages", ["accepted", "delivered", "failed", "open", "expired"]),
+            _w_chart("Messages over time", "line", "period", ["by_channel.0.accepted", "by_channel.1.accepted"],
+                     chart_key="msgTrend", series_labels=["SMS", "Telegram"]),
+            _w_chart("Failure reasons", "hbar", "failure_code", ["sms", "telegram"], stacked=True,
+                     series_labels=["SMS", "Telegram"], chart_key="msgFailureReasons",
+                     group_by="failure_code", split="channel", value="total"),
+            _w_table("By channel", ["channel", "accepted", "delivered", "failed", "open", "expired", "delivered_share"],
+                     rows="0.by_channel"),
+        ],
+        category_kpi_chart_key="msgKpis",
+    ),
+    _report(
+        "messages-by-module",
+        "messaging",
+        "Messages by Module",
+        "Delivery",
+        "Daily",
+        "Which OAN modules send messages, on which channel, and how many are delivered.",
+        chart_keys=["msgByCaller"],
+        upstream_service="messaging",
+        widgets=[
+            _w_chart("Messages by module", "hbar", "caller", ["sms", "telegram"], stacked=True,
+                     series_labels=["SMS", "Telegram"], group_by="caller", split="channel", value="accepted"),
+            _w_table("Modules", ["caller", "channel", "accepted", "delivered", "failed", "delivered_share"]),
+        ],
+    ),
+    _report(
+        "messages-by-purpose",
+        "messaging",
+        "Messages by Purpose",
+        "Delivery",
+        "Daily",
+        "OTP, transactional, alert and broadcast messages, delivery by channel and failure reasons.",
+        chart_keys=["msgByPurpose", "msgFailureReasons"],
+        upstream_service="messaging",
+        widgets=[
+            _w_chart("Messages by purpose", "bar", "purpose", ["sms", "telegram"], stacked=True,
+                     series_labels=["SMS", "Telegram"], group_by="purpose", split="channel", value="accepted"),
+            _w_chart("Failure reasons", "hbar", "failure_code", ["total"], sort="desc",
+                     chart_key="msgFailureReasons", group_by="failure_code", value="total"),
+            _w_table("Purposes", ["purpose", "channel", "accepted", "delivered", "failed", "delivered_share"]),
+        ],
+    ),
+    _report(
+        "campaign-delivery-and-channel-health",
+        "messaging",
+        "Campaign Delivery and Channel Health",
+        "Campaigns",
+        "Real-time",
+        "Recipients reached by each campaign, messages waiting to be sent and the state of each provider.",
+        chart_keys=["msgCampaigns", "msgQueueNow", "msgProviderHealth"],
+        upstream_service="messaging",
+        widgets=[
+            _w_chart("Campaign delivery", "hbar", "campaign", ["delivered", "failed"], sort="desc", limit=10, stacked=True),
+            _w_table("Campaigns", ["campaign", "caller", "channel", "recipients", "delivered", "failed", "delivered_share"]),
+            _w_chart("Waiting to send", "bar", "channel", ["total"],
+                     chart_key="msgQueueNow", group_by="channel", value="waiting"),
+            _w_table("Providers", ["channel", "suspended", "cooling_down", "cooldown_until", "unknown_last_24h"],
+                     chart_key="msgProviderHealth"),
+        ],
+    ),
+    # ----- Partner Management -----
+    _report(
+        "partners-by-status",
+        "partner-management",
+        "Partners by Status",
+        "Partners",
+        "Weekly",
+        "Partners registered on the DPI commons, active, awaiting approval or disabled.",
+        chart_keys=["partners"],
+        upstream_service="partner",
+        widgets=[
+            _w_chart("Partners by status", "doughnut", "status", ["total"], group_by="status"),
+            _w_table("Partners", ["name", "org_name", "status", "created_at"]),
+        ],
+        category_kpi_chart_key="partners",
+    ),
+    # ----- Consent -----
+    _report(
+        "data-access-decisions-by-partner",
+        "consent",
+        "Data-access Decisions by Partner",
+        "Decisions",
+        "Daily",
+        "Permitted and denied data-access requests per partner, and the reasons, over the latest 200 decisions.",
+        chart_keys=["decisions?limit=200"],
+        upstream_service="consent",
+        widgets=[
+            _w_chart("Decisions by partner", "hbar", "partner_id", ["permit", "deny"], stacked=True,
+                     group_by="partner_id", split="decision"),
+            _w_chart("Reasons", "doughnut", "reason_code", ["total"], group_by="reason_code"),
+            _w_table("Latest decisions", ["created_at", "partner_id", "decision", "reason_code", "data_controller"]),
+        ],
+    ),
+    _report(
+        "assisted-consent-verification-by-service",
+        "consent",
+        "Assisted Consent Verification by Service",
+        "Verification",
+        "Daily",
+        "Assisted consents submitted for each service and partner, and how many are verified, over the latest 200.",
+        chart_keys=["verifications?limit=200"],
+        upstream_service="consent",
+        widgets=[
+            _w_chart("By service", "hbar", "use_case", ["pending_verification", "approved", "rejected"], stacked=True,
+                     group_by="use_case", split="status"),
+            _w_chart("By partner", "hbar", "partner_audience", ["pending_verification", "approved", "rejected"],
+                     stacked=True, group_by="partner_audience", split="status"),
+            _w_table("Requests", ["use_case", "partner_audience", "status", "submitted_at", "verified_at"]),
+        ],
+        category_kpi_chart_key="verifications?limit=200",
+    ),
+    # ----- Sandbox -----
+    _report(
+        "api-usage-and-health",
+        "sandbox",
+        "API Usage and Health",
+        "API Usage",
+        "Daily",
+        "Sandbox API calls this month, errors and latency, the busiest endpoints and the partners calling most.",
+        chart_keys=["auth/dashboard?period=month", TOP_PARTNERS],
+        upstream_service="sandbox",
+        widgets=[
+            _w_kpis("API health", ["total_calls", "success_rate", "client_errors", "server_errors", "avg_latency_ms"],
+                    rows="api_health"),
+            _w_chart("API calls", "line", "label", ["value"], rows="api_usage_trend", series_labels=["API calls"]),
+            _w_table("Top endpoints", ["method", "endpoint_url", "product_name", "calls", "success_rate", "avg_latency_ms"],
+                     rows="top_endpoints"),
+            _w_chart("Top partners", "hbar", "participant_name", ["total_calls"], sort="desc",
+                     chart_key=TOP_PARTNERS),
+            _w_table("Partners", ["participant_name", "apps_used", "total_calls", "success_rate", "client_errors", "server_errors"],
+                     chart_key=TOP_PARTNERS),
+        ],
+        category_kpi_chart_key="auth/dashboard",
     ),
 ]

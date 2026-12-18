@@ -1,52 +1,30 @@
 /* ==========================================================================
    OpenAgriNet Report Center — design tokens + global styles
+   Colours live in styles/tokens.css only.
    ========================================================================== */
 
+@import './styles/tokens.css';
+
 :root {
-  /* Brand */
-  --green-900: #0f4d31;
-  --green-700: #166534;
-  --green-600: #1b7a4e;
-  --green-500: #2a9560;
-  --green-100: #d3ecdf;
-  --green-50: #e8f5ee;
-  --orange-500: #e67e22;
-  --orange-50: #fdf1e4;
-
-  /* Neutrals */
-  --text: #111827;
-  --text-2: #374151;
-  --muted: #6b7280;
-  --muted-2: #9ca3af;
-  --border: #e5e7eb;
-  --border-soft: #eef0f3;
-  --surface: #ffffff;
-  --sidebar: #f7f8fa;
-  --bg: #fbfaf6;
-
-  /* Semantic */
-  --danger: #c2410c;
-  --danger-50: #fdebe3;
-  --warn: #b45309;
-  --warn-50: #fef3c7;
-  --info: #1d6fa5;
-  --info-50: #e3f1fa;
-
   /* Shape + depth */
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.05);
-  --shadow: 0 1px 3px rgba(17, 24, 39, 0.06), 0 6px 18px -8px rgba(17, 24, 39, 0.1);
-  --shadow-lg: 0 12px 32px -12px rgba(17, 24, 39, 0.22);
 
   /* Type */
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-ethiopic: 'Noto Sans Ethiopic', 'Nyala', 'Abyssinica SIL', sans-serif;
 
   /* Layout */
   --sidebar-w: 240px;
   --topbar-h: 64px;
+}
+
+/* Amharic: Latin text keeps DM Sans; Ge'ez script falls through to the Ethiopic face. */
+:root:lang(am) {
+  --font-sans: 'DM Sans', var(--font-ethiopic);
+  --font-display: 'DM Sans', var(--font-ethiopic);
 }
 
 *,
@@ -69,9 +47,9 @@ body {
   color: var(--text);
   background-color: var(--bg);
   background-image:
-    radial-gradient(900px 520px at 85% -8%, rgba(42, 149, 96, 0.1), transparent 70%),
-    radial-gradient(760px 480px at 8% 4%, rgba(230, 126, 34, 0.05), transparent 70%),
-    linear-gradient(180deg, #f4faf6 0%, #fbfaf6 340px);
+    radial-gradient(900px 520px at 85% -8%, rgba(var(--brand-500-rgb), 0.1), transparent 70%),
+    radial-gradient(760px 480px at 8% 4%, rgba(var(--highlight-500-rgb), 0.05), transparent 70%),
+    linear-gradient(180deg, var(--brand-tint-bg-top) 0%, var(--bg) 340px);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -108,12 +86,34 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--green-600);
+  outline: 2px solid var(--brand-600);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--green-100);
+  background: var(--brand-100);
+}
+
+/* ---------- Brand (top left of every page and the sign-in card) ---------- */
+
+.app-brand {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.app-brand .logo {
+  height: 34px;
+  width: auto;
+}
+
+.app-brand .name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 /* ---------- Page scaffolding ---------- */
@@ -195,8 +195,8 @@ button {
 }
 
 .btn:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
 }
 
 .btn:active {
@@ -204,26 +204,26 @@ button {
 }
 
 .btn-primary {
-  background: var(--green-600);
-  border-color: var(--green-600);
-  color: #fff;
-  box-shadow: 0 1px 2px rgba(22, 101, 52, 0.3), 0 6px 14px -6px rgba(27, 122, 78, 0.55);
+  background: var(--brand-600);
+  border-color: var(--brand-600);
+  color: var(--on-brand);
+  box-shadow: 0 1px 2px rgba(var(--brand-700-rgb), 0.3), 0 6px 14px -6px rgba(var(--brand-600-rgb), 0.55);
 }
 
 .btn-primary:hover {
-  background: var(--green-700);
-  border-color: var(--green-700);
+  background: var(--brand-700);
+  border-color: var(--brand-700);
 }
 
 .btn-soft {
-  background: var(--green-50);
+  background: var(--brand-50);
   border-color: transparent;
-  color: var(--green-700);
+  color: var(--brand-700);
   box-shadow: none;
 }
 
 .btn-soft:hover {
-  background: var(--green-100);
+  background: var(--brand-100);
   border-color: transparent;
 }
 
@@ -233,7 +233,7 @@ button {
 
 .btn-danger-ghost:hover {
   background: var(--danger-50);
-  border-color: #f5c9b6;
+  border-color: var(--danger-border);
 }
 
 .btn-sm {
@@ -261,9 +261,9 @@ button {
 }
 
 .icon-btn:hover {
-  background: var(--green-50);
-  color: var(--green-700);
-  border-color: var(--green-100);
+  background: var(--brand-50);
+  color: var(--brand-700);
+  border-color: var(--brand-100);
 }
 
 /* ---------- Surfaces ---------- */
@@ -306,8 +306,8 @@ button {
   gap: 7px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--green-700);
-  background: var(--green-50);
+  color: var(--brand-700);
+  background: var(--brand-50);
   padding: 3px 10px 3px 8px;
   border-radius: 999px;
 }
@@ -317,7 +317,7 @@ button {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--green-500);
+  background: var(--brand-500);
 }
 
 .badge {
@@ -332,12 +332,12 @@ button {
 }
 
 .badge-green {
-  background: var(--green-50);
-  color: var(--green-700);
+  background: var(--brand-50);
+  color: var(--brand-700);
 }
 
 .badge-orange {
-  background: var(--orange-50);
+  background: var(--highlight-50);
   color: var(--warn);
 }
 
@@ -405,8 +405,8 @@ button {
 .select:focus,
 .textarea:focus {
   outline: none;
-  border-color: var(--green-600);
-  box-shadow: 0 0 0 3px rgba(27, 122, 78, 0.16);
+  border-color: var(--brand-600);
+  box-shadow: 0 0 0 3px rgba(var(--brand-600-rgb), 0.16);
 }
 
 .switch {
@@ -416,7 +416,7 @@ button {
   flex-shrink: 0;
   border: none;
   border-radius: 999px;
-  background: #d1d5db;
+  background: var(--border-strong);
   transition: background 0.2s;
   padding: 0;
 }
@@ -429,13 +429,13 @@ button {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(var(--shade-rgb), 0.25);
   transition: transform 0.2s;
 }
 
 .switch.on {
-  background: var(--green-600);
+  background: var(--brand-600);
 }
 
 .switch.on::after {
@@ -492,7 +492,7 @@ button {
   color: var(--muted);
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
-  background: #fafbfc;
+  background: var(--surface-subtle);
   white-space: nowrap;
 }
 
@@ -507,7 +507,7 @@ button {
 }
 
 .table tbody tr:hover td {
-  background: #fafdfb;
+  background: var(--brand-tint-row);
 }
 
 .table .num {
@@ -533,7 +533,7 @@ button {
 }
 
 .link {
-  color: var(--green-700);
+  color: var(--brand-700);
   font-weight: 600;
 }
 
