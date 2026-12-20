@@ -77,11 +77,11 @@ def test_registry_upstream_gets_bearer_token(transport):
     assert rec.chart_requests()[0].headers["Authorization"] == "Bearer tok-1"
 
 
-def test_token_is_reused_and_only_sent_to_registry_upstreams(transport):
+def test_token_is_reused_and_not_sent_to_a2c(transport):
     rec = transport(Recorder())
-    s = settings(oidc_client_id="reuse-test")
+    s = settings(oidc_client_id="reuse-test", upstream_grievance_base_url="http://grievance.test")
     fetch("farmer", s)
-    fetch("farmer", s)
+    fetch("grievance", s)
     data, meta = asyncio.run(upstream.fetch_chart(service="a2c", chart_key="a2cKpis", settings=s))
     assert meta["upstream_ok"]
     assert rec.tokens_issued == 1

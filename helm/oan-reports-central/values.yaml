@@ -57,8 +57,9 @@ api:
   # UPSTREAM_MESSAGING_TOKEN and UPSTREAM_SANDBOX_PASSWORD from a Secret through extraEnv.
   sandboxUsername: ""
 
-  # Keycloak client-credentials token for the upstreams in `services` (the registry dashboard-apis
-  # check its audience and charts:read role). Empty tokenUrl: no token is sent.
+  # Keycloak client-credentials token for the upstreams in `services`. The registry dashboard-apis
+  # and DA check its audience and charts:read role; grievance needs Grievance Stat Daily read for
+  # this client's user. Empty tokenUrl: no token is sent.
   upstreamAuth:
     # e.g. https://keycloak.<domain>/realms/<realm>/protocol/openid-connect/token
     tokenUrl: ""
@@ -66,7 +67,7 @@ api:
     # Existing Secret holding the client secret (key secretKey).
     existingSecret: ""
     secretKey: client-secret
-    services: farmer,livestock,crop,da,partner,consent
+    services: farmer,livestock,crop,grievance,da,partner,consent
 
   # User sign-in through oan_auth_service (IAM login options). Empty apiBaseUrl: no sign-in, and
   # theme/language stay in the browser. The UI origin must be listed in `return_origins` of every

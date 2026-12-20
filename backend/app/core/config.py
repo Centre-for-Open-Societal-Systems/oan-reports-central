@@ -33,12 +33,13 @@ class Settings(BaseSettings):
     upstream_timeout_seconds: float = 20.0
     seed_on_startup: bool = True
 
-    # Keycloak client-credentials token sent to the upstreams in UPSTREAM_AUTH_SERVICES (the registry
-    # dashboard-apis). Leave OIDC_TOKEN_URL blank to call every upstream without a token.
+    # Keycloak client-credentials token sent to the upstreams in UPSTREAM_AUTH_SERVICES. Leave
+    # OIDC_TOKEN_URL blank to call every upstream without a token. A2C is left out while its charts
+    # are open: its auth layer rejects a bearer token it cannot match to a user.
     oidc_token_url: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
-    upstream_auth_services: str = "farmer,livestock,crop,da,partner,consent"
+    upstream_auth_services: str = "farmer,livestock,crop,grievance,da,partner,consent"
     # Messaging takes its own stats-reader token; the sandbox takes an admin sign-in.
     upstream_messaging_token: str = ""
     upstream_sandbox_username: str = ""
