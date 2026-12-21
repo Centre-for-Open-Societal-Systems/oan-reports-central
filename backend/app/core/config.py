@@ -33,9 +33,13 @@ class Settings(BaseSettings):
     upstream_timeout_seconds: float = 20.0
     seed_on_startup: bool = True
 
-    # Keycloak client-credentials token sent to the upstreams in UPSTREAM_AUTH_SERVICES. Leave
-    # OIDC_TOKEN_URL blank to call every upstream without a token. A2C is left out while its charts
-    # are open: its auth layer rejects a bearer token it cannot match to a user.
+    # With sign-in on, the signed-in user's own IAM access token goes to the upstreams in
+    # UPSTREAM_VIEWER_TOKEN_SERVICES, so each service decides what that user may see.
+    upstream_viewer_token_services: str = "a2c,farmer,livestock,crop,grievance,da,partner,consent"
+    # Keycloak client-credentials token sent to the upstreams in UPSTREAM_AUTH_SERVICES, only when
+    # there is no signed-in user (sign-in off). Leave OIDC_TOKEN_URL blank to call every upstream
+    # without a token. A2C is left out while its charts are open: its auth layer rejects a bearer
+    # token it cannot match to a user.
     oidc_token_url: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
@@ -69,6 +73,10 @@ class Settings(BaseSettings):
     @property
     def hidden_section_list(self) -> list[str]:
         return [s.strip() for s in self.hidden_sections.split(",") if s.strip()]
+
+    @property
+    def upstream_viewer_token_service_list(self) -> list[str]:
+        return [s.strip() for s in self.upstream_viewer_token_services.split(",") if s.strip()]
 
     @property
     def upstream_auth_service_list(self) -> list[str]:

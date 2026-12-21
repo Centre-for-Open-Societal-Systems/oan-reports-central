@@ -76,7 +76,13 @@ async def _cached(key: tuple, login) -> dict:
     return headers
 
 
-async def _auth_headers(client: httpx.AsyncClient, service: str, base: str, settings: Settings) -> dict:
+async def _auth_headers(
+    client: httpx.AsyncClient, service: str, base: str, settings: Settings, viewer_token: str = ""
+) -> dict:
+    # The signed-in user's own token: the service, not this app, decides what they may see.
+    if viewer_token and service in settings.upstream_viewer_token_service_list:
+        return {"Authorization": f"Bearer {viewer_token}"}
+
     if service == "messaging" and settings.upstream_messaging_token:
         return {"Authorization": f"Bearer {settings.upstream_messaging_token}"}
 
@@ -130,8 +136,9 @@ async def fetch_chart(
     endpoint: str | None = None,
     params: dict | None = None,
     settings: Settings | None = None,
+    token: str = "",
 ) -> tuple[Any, dict]:
-    """Returns (data, meta); meta carries upstream_ok, url and error."""
+    """Returns (data, meta); meta carries upstream_ok, url and error. `token` is the viewer's IAM token."""
     settings = settings or get_settings()
     base = _base_for(service, settings)
     meta: dict[str, Any] = {"service": service, "chart_key": chart_key, "upstream_ok": False}
@@ -150,13 +157,18 @@ async def fetch_chart(
     meta["url"] = url
     try:
         async with httpx.AsyncClient(timeout=settings.upstream_timeout_seconds) as client:
-            headers = await _auth_headers(client, service, base, settings)
+            headers = await _auth_headers(client, service, base, settings, token)
             if name in POST_CHARTS:
                 res = await client.post(url, json=params, headers=headers)
             else:
                 res = await client.get(url, params=params, headers=headers)
         if res.status_code >= 400:
-            meta["error"] = f"HTTP {res.status_code}: {res.text[:300]}"
+            denied = token and res.status_code in (401, 403) and service in settings.upstream_viewer_token_service_list
+            meta["error"] = (
+                f"You do not have access to the {service} service."
+                if denied
+                else f"HTTP {res.status_code}: {res.text[:300]}"
+            )
             meta["status_code"] = res.status_code
             return [], meta
         meta["upstream_ok"] = True
@@ -177,6 +189,7 @@ async def fetch_report_charts(
     chart_keys: list[str],
     endpoint: str | None = None,
     params: dict | None = None,
+    token: str = "",
 ) -> tuple[dict[str, Any], dict]:
     """Fetch each chart key into {key: data}; `endpoint`, when set, replaces the first key's URL."""
     out: dict[str, Any] = {}
@@ -184,7 +197,9 @@ async def fetch_report_charts(
     urls: list[str] = []
     calendars: set = set()
     for i, key in enumerate(chart_keys):
-        data, meta = await fetch_chart(service=service, chart_key=key, endpoint=endpoint if i == 0 else None, params=params)
+        data, meta = await fetch_chart(
+            service=service, chart_key=key, endpoint=endpoint if i == 0 else None, params=params, token=token
+        )
         out[key] = data
         calendars.add(meta.get("calendar"))
         if meta.get("url"):

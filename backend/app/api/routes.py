@@ -5,6 +5,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.api.auth_routes import viewer_token
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.services import reports as report_svc
@@ -47,9 +48,9 @@ def categories(db: Session = Depends(get_db)):
 
 
 @router.get("/categories/{category_id}/summary")
-async def category_summary(category_id: str, db: Session = Depends(get_db)):
+async def category_summary(category_id: str, db: Session = Depends(get_db), token: str = Depends(viewer_token)):
     try:
-        return await report_svc.category_summary(db, category_id)
+        return await report_svc.category_summary(db, category_id, token)
     except KeyError:
         raise HTTPException(404, f"Unknown category: {category_id}") from None
 
@@ -77,9 +78,10 @@ async def report_data(
     report_id: str,
     calendar: Literal["ethiopian", "gregorian"] = "ethiopian",
     db: Session = Depends(get_db),
+    token: str = Depends(viewer_token),
 ):
     try:
-        return await report_svc.build_report_data(db, report_id, {"calendar": calendar})
+        return await report_svc.build_report_data(db, report_id, {"calendar": calendar}, token)
     except KeyError:
         raise HTTPException(404, f"Report not found: {report_id}") from None
 
@@ -146,8 +148,9 @@ def put_schedules(payload: list[dict[str, Any]], db: Session = Depends(get_db)):
 async def proxy_chart(
     chart_key: str,
     service: str = Query(default="gateway"),
+    token: str = Depends(viewer_token),
 ):
-    data, meta = await fetch_chart(service=service, chart_key=chart_key)
+    data, meta = await fetch_chart(service=service, chart_key=chart_key, token=token)
     if not meta.get("upstream_ok"):
         raise HTTPException(502, meta.get("error") or "Upstream chart fetch failed")
     return {"status": "success", "data": data, "meta": meta}

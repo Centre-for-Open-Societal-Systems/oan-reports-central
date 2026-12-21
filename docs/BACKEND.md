@@ -74,6 +74,9 @@ The flow follows oan_auth_service `docs/IAM_LOGIN_UI_INTEGRATION_PLAN.md`, the s
 | `PUBLIC_BASE_URL` | Public origin of the Report Center (builds the IAM return address); must be in oan_auth_service's `return_origins` |
 | `AUTH_COOKIE_SECURE` | `true` (default) outside local HTTP development |
 | `AUTH_TIMEOUT_SECONDS` | Timeout for calls to oan_auth_service (default 10) |
+| `UPSTREAM_VIEWER_TOKEN_SERVICES` | Upstreams that get the signed-in user's own access token (default `a2c,farmer,livestock,crop,grievance,da,partner,consent`) |
+
+With sign-in on, a report call forwards the user's access token to those upstreams as `Authorization: Bearer`, so each service decides what that user may see; a 401 or 403 from one shows as "You do not have access to the <service> service." on that report. The client-credentials token (`OIDC_TOKEN_URL`, `UPSTREAM_AUTH_SERVICES`) is used only when there is no signed-in user, that is with sign-in off. It is never used in place of a signed-in user's token.
 
 The Report Center must be served on a sub-domain of the IAM cookie domain (e.g. `reports.development.oanstaging.com`), with the API on the same origin as the SPA (the default nginx `/api` proxy).
 

@@ -111,7 +111,9 @@ async def current_user(request: Request, response: Response) -> dict[str, Any] |
             return None
         token = new
     try:
-        return await auth.fetch_me(token)
+        user = await auth.fetch_me(token)
+        request.state.viewer_token = token
+        return user
     except auth.AuthRejected as exc:
         if exc.status_code != 401:
             return None
@@ -119,7 +121,9 @@ async def current_user(request: Request, response: Response) -> dict[str, Any] |
     if not new or new == token:
         return None
     try:
-        return await auth.fetch_me(new)
+        user = await auth.fetch_me(new)
+        request.state.viewer_token = new
+        return user
     except auth.AuthRejected:
         return None
 
@@ -136,6 +140,11 @@ async def require_user(request: Request, response: Response) -> dict[str, Any]:
     if not auth.has_access(user):
         raise HTTPException(403, "No access to the Report Center.")
     return user
+
+
+def viewer_token(request: Request) -> str:
+    """The signed-in user's IAM access token, for upstream calls; blank when sign-in is off."""
+    return getattr(request.state, "viewer_token", "")
 
 
 async def signed_in_if_enabled(request: Request, response: Response) -> None:
