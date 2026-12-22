@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.api.auth_routes import viewer_token
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.services import reports as report_svc
@@ -13,38 +14,31 @@ from app.services.upstream import fetch_chart
 router = APIRouter()
 
 
+def _section(name: str):
+    """404 for a section this deployment hides (HIDDEN_SECTIONS)."""
+
+    def check():
+        if name in get_settings().hidden_section_list:
+            raise HTTPException(404, "Not available")
+
+    return Depends(check)
+
+
+CUSTOM, SCHEDULE = [_section("custom")], [_section("schedule")]
+
+
 @router.get("/health")
 def health():
     settings = get_settings()
     db_url = settings.database_url.lower()
-    if db_url.startswith("sqlite"):
-        db_kind = "sqlite"
-    elif "postgres" in db_url:
-        db_kind = "postgres"
-    else:
-        db_kind = "other"
+    services = (
+        "a2c", "grievance", "farmer", "livestock", "crop", "gateway", "da", "messaging", "partner", "consent", "sandbox",
+    )
     return {
         "status": "ok",
         "env": settings.app_env,
-        "database": db_kind,
-        "upstreams": {
-            "a2c": bool(settings.upstream_a2c_base_url),
-            "grievance": bool(settings.upstream_grievance_base_url),
-            "farmer": bool(settings.upstream_farmer_base_url),
-            "livestock": bool(settings.upstream_livestock_base_url),
-            "crop": bool(settings.upstream_crop_base_url),
-            "gateway": bool(settings.upstream_gateway_base_url),
-        },
-    }
-
-
-@router.get("/config")
-def config():
-    settings = get_settings()
-    return {
-        "app": settings.app_name,
-        "categories_seeded": True,
-        "cors_origins": settings.cors_origin_list,
+        "database": "sqlite" if db_url.startswith("sqlite") else "postgres" if "postgres" in db_url else "other",
+        "upstreams": {s: bool(getattr(settings, f"upstream_{s}_base_url")) for s in services},
     }
 
 
@@ -54,9 +48,9 @@ def categories(db: Session = Depends(get_db)):
 
 
 @router.get("/categories/{category_id}/summary")
-async def category_summary(category_id: str, db: Session = Depends(get_db)):
+async def category_summary(category_id: str, db: Session = Depends(get_db), token: str = Depends(viewer_token)):
     try:
-        return await report_svc.category_summary(db, category_id)
+        return await report_svc.category_summary(db, category_id, token)
     except KeyError:
         raise HTTPException(404, f"Unknown category: {category_id}") from None
 
@@ -73,22 +67,26 @@ def reports(
 
 @router.get("/reports/{report_id}")
 def get_report(report_id: str, db: Session = Depends(get_db)):
-    rows = report_svc.list_reports(db, include_inactive=True)
-    for r in rows:
-        if r["id"] == report_id:
-            return r
-    raise HTTPException(404, f"Report not found: {report_id}")
-
-
-@router.get("/reports/{report_id}/data")
-async def report_data(report_id: str, db: Session = Depends(get_db)):
     try:
-        return await report_svc.build_report_data(db, report_id)
+        return report_svc.serialize_report(report_svc.get_report(db, report_id))
     except KeyError:
         raise HTTPException(404, f"Report not found: {report_id}") from None
 
 
-@router.post("/reports", status_code=201)
+@router.get("/reports/{report_id}/data")
+async def report_data(
+    report_id: str,
+    calendar: Literal["ethiopian", "gregorian"] = "ethiopian",
+    db: Session = Depends(get_db),
+    token: str = Depends(viewer_token),
+):
+    try:
+        return await report_svc.build_report_data(db, report_id, {"calendar": calendar}, token)
+    except KeyError:
+        raise HTTPException(404, f"Report not found: {report_id}") from None
+
+
+@router.post("/reports", status_code=201, dependencies=CUSTOM)
 def create_report(payload: dict[str, Any], db: Session = Depends(get_db)):
     try:
         row = report_svc.create_report(db, payload)
@@ -97,7 +95,7 @@ def create_report(payload: dict[str, Any], db: Session = Depends(get_db)):
     return report_svc.serialize_report(row)
 
 
-@router.patch("/reports/{report_id}")
+@router.patch("/reports/{report_id}", dependencies=CUSTOM)
 def patch_report(report_id: str, payload: dict[str, Any], db: Session = Depends(get_db)):
     try:
         row = report_svc.update_report(db, report_id, payload)
@@ -106,7 +104,7 @@ def patch_report(report_id: str, payload: dict[str, Any], db: Session = Depends(
     return report_svc.serialize_report(row)
 
 
-@router.delete("/reports/{report_id}")
+@router.delete("/reports/{report_id}", dependencies=CUSTOM)
 def remove_report(report_id: str, db: Session = Depends(get_db)):
     try:
         report_svc.delete_report(db, report_id)
@@ -115,7 +113,7 @@ def remove_report(report_id: str, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
-@router.post("/reports/{report_id}/reset")
+@router.post("/reports/{report_id}/reset", dependencies=CUSTOM)
 def reset_report(report_id: str, db: Session = Depends(get_db)):
     try:
         row = report_svc.reset_report(db, report_id)
@@ -136,12 +134,12 @@ def put_settings_route(payload: dict[str, Any], db: Session = Depends(get_db)):
     return report_svc.put_settings_bundle(db, payload)
 
 
-@router.get("/schedules")
+@router.get("/schedules", dependencies=SCHEDULE)
 def get_schedules(db: Session = Depends(get_db)):
     return report_svc.list_schedules(db)
 
 
-@router.put("/schedules")
+@router.put("/schedules", dependencies=SCHEDULE)
 def put_schedules(payload: list[dict[str, Any]], db: Session = Depends(get_db)):
     return report_svc.replace_schedules(db, payload)
 
@@ -150,9 +148,9 @@ def put_schedules(payload: list[dict[str, Any]], db: Session = Depends(get_db)):
 async def proxy_chart(
     chart_key: str,
     service: str = Query(default="gateway"),
+    token: str = Depends(viewer_token),
 ):
-    """Direct chart proxy matching Postman /api/v1/charts/{key} shape."""
-    data, meta = await fetch_chart(service=service, chart_key=chart_key)
+    data, meta = await fetch_chart(service=service, chart_key=chart_key, token=token)
     if not meta.get("upstream_ok"):
         raise HTTPException(502, meta.get("error") or "Upstream chart fetch failed")
     return {"status": "success", "data": data, "meta": meta}

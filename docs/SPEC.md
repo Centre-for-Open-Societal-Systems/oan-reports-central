@@ -118,25 +118,25 @@ UI currently surfaces a configurable profile (name/initials/role) via settings; 
 
 ## 5. Out-of-box report inventory
 
-### Access to Credit (11)
+### Access to Credit (9)
 
-Credit Programme Summary · Credit Providers Onboarded · Applications by Credit Provider · Credit Activity by Location · Credit Consent Request Status · Loan Applications by Status · Loan Applications by Product · Monthly Application Cohorts · Application Decline Reasons · Data-Sharing Delivery Status · Data-Sharing Exceptions  
+Credit Programme Summary · Credit Providers Onboarded · Credit Activity by Location · Credit Consent Request Status · Loan Applications by Status · Loan Applications by Product · Applications and Approvals by Month · Application Decline Reasons · Data-Sharing Exceptions
 
 ### Farmer Registry (8)
 
 Farmer Registry Summary · Farmers by Age and Gender · Farmers by Education · Farmers by Farming Type · Farmers by Location · Land Tenure · Registration Trend · Registry Coverage  
 
-### Livestock (6)
+### Livestock (5)
 
-Livestock Summary · Animals by Species and Breed · Herd Health and Vaccination · Holding Approval Status · Keepers by Location · Livestock Registration Trend  
+Livestock Summary · Animals by Species and Breed · Herd Health and Vaccination · Keepers by Location · Livestock Registration Trend
 
 ### Crop Sown (6)
 
 Crop Sown Summary · Area Sown by Crop · Area Sown by Location · Crop by Season · Registration Status and Stage · Sowing Trend  
 
-### Grievance (12)
+### Grievance (10)
 
-Grievance Summary · Grievances by Status · Grievances by Category · Grievances by Administrative Level · Submission and Resolution Throughput · Retained Backlog Trend · Grievances at Risk of SLA Breach · Grievance Performance Score · Resolution Rate by Region · Resolution Time by Category · Oldest Open Grievances · Pending Duplicates  
+Grievance Summary · Grievances by Status · Grievances by Category · Grievances by Administrative Level · Submission and Resolution Throughput · Retained Backlog Trend · Grievances at Risk of SLA Breach · Grievance Performance Score · Resolution Rate by Region · Resolution Time by Category
 
 Chart key mappings live in `backend/app/seed/catalog.py` and align with collections under `postman/`.
 

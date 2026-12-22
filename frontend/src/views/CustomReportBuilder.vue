@@ -33,14 +33,10 @@ const blankForm = () => ({
   tag: '',
   frequency: '',
   isSystem: false,
-  isActive: true,
-  owner: '',
-  updatedAt: '',
   sourceType: 'api', // library | api | json
   rawSourceType: '',
   chartKeys: [],
   upstreamService: '',
-  isCustomized: false,
   originalEndpoint: '',
   baseReportId: '',
   apiEndpoint: '',
@@ -70,7 +66,6 @@ const jsonError = ref('')
 const fetchState = ref({ loading: false, error: '', ok: false })
 const activeWidgetId = ref(null)
 
-/* ----- server-side data used for previews ----- */
 const baseState = ref({ loading: false, error: '', data: null })
 const serverWidgets = ref([]) // last-saved render of the report being edited
 
@@ -130,23 +125,22 @@ const widgetPalette = [
   { type: 'bignumber', label: 'Big number', icon: 'hash' },
 ]
 
+/** A widget that starts from the form's default field mapping. */
+const mappedWidget = (partial) =>
+  createWidget({
+    labelField: form.labelField,
+    valueFields: [...form.valueFields],
+    kpiFields: [...form.kpiFields],
+    columnFields: [...form.columnFields],
+    valueField: form.valueField,
+    sort: form.sort,
+    limit: form.limit,
+    ...partial,
+  })
+
 function ensureWidgets() {
   if (!form.widgets.length) {
-    form.widgets.push(
-      createWidget({
-        type: 'chart',
-        chartType: form.chartType || 'bar',
-        title: form.name || 'Main chart',
-        labelField: form.labelField,
-        valueFields: [...(form.valueFields || [])],
-        kpiFields: [...(form.kpiFields || [])],
-        columnFields: [...(form.columnFields || [])],
-        valueField: form.valueField,
-        sort: form.sort,
-        limit: form.limit,
-        stacked: form.stacked,
-      }),
-    )
+    form.widgets.push(mappedWidget({ chartType: form.chartType, title: form.name || 'Main chart', stacked: form.stacked }))
   }
   if (!form.widgets.some((w) => w.id === activeWidgetId.value)) activeWidgetId.value = form.widgets[0].id
 }
@@ -256,17 +250,11 @@ async function loadBase(id) {
 
 function addWidget(paletteItem) {
   ensureWidgets()
-  const w = createWidget({
+  const w = mappedWidget({
     type: paletteItem.type,
     chartType: paletteItem.chartType || 'bar',
     title: paletteItem.label,
-    labelField: form.labelField,
-    valueFields: [...form.valueFields],
-    kpiFields: [...form.kpiFields],
-    columnFields: [...form.columnFields],
     valueField: form.valueField || form.valueFields[0] || '',
-    sort: form.sort,
-    limit: form.limit,
   })
   form.widgets.push(w)
   activeWidgetId.value = w.id
@@ -288,10 +276,9 @@ function toggleField(listName, key) {
   if (target === form) syncWidgetsFromMapping()
 }
 
-/* ----- load an existing report (?id=) or start from a base (?base=) ----- */
-
+// ?id= edits a saved report.
 async function load() {
-  const { id, base } = route.query
+  const { id } = route.query
   Object.assign(form, blankForm())
   baseState.value = { loading: false, error: '', data: null }
   serverWidgets.value = []
@@ -314,14 +301,6 @@ async function load() {
     getReportData(form.id)
       .then((res) => (serverWidgets.value = res.widgets.filter((w) => w.spec)))
       .catch(() => {})
-  } else if (base) {
-    const rep = getCatalogReport(String(base))
-    if (rep) {
-      form.sourceType = 'library'
-      form.category = rep.category
-      form.baseReportId = rep.id
-      form.name = `${rep.title} (custom)`
-    }
   }
 
   if (form.sourceType === 'library') loadBase(form.baseReportId)
@@ -330,7 +309,7 @@ async function load() {
   ensureWidgets()
 }
 onMounted(load)
-watch(() => [route.query.id, route.query.base], load)
+watch(() => route.query.id, load)
 
 watch(
   () => form.category,
@@ -366,8 +345,6 @@ watch(canStack, (v) => {
   }
 })
 
-/* ----- actions ----- */
-
 async function save() {
   touched.value = true
   if (!form.name.trim() || saving.value) return
@@ -390,16 +367,6 @@ async function save() {
   if (!form.widgets.length) {
     showToast('Add at least one widget', 'info')
     return
-  }
-  // Keep top-level chart fields in sync with first chart widget for list previews / older readers
-  const primary = form.widgets.find((w) => w.type === 'chart') || form.widgets[0]
-  if (primary) {
-    form.chartType = primary.chartType || form.chartType
-    form.sort = primary.sort
-    form.limit = primary.limit
-    form.stacked = primary.stacked
-    form.labelField = primary.labelField || form.labelField
-    form.valueFields = primary.valueFields?.length ? primary.valueFields : form.valueFields
   }
   const wasEdit = !!form.id
   saving.value = true
@@ -448,29 +415,29 @@ async function deleteThis() {
 
 <template>
   <div class="page">
-    <RouterLink to="/custom" class="back"><AppIcon name="arrow-left" :size="16" :stroke="2.2" /> Back to Custom Reports</RouterLink>
+    <RouterLink to="/custom" class="back"><AppIcon name="arrow-left" :size="16" :stroke="2.2" /> {{ $tx('Back to Custom Reports') }}</RouterLink>
 
-    <StatePanel v-if="pageState === 'loading'" kind="loading" title="Loading report…" />
-    <StatePanel v-else-if="pageState === 'error'" kind="error" title="Could not load report" :message="pageError" @retry="load">
-      <RouterLink to="/custom" class="btn">Back to Custom Reports</RouterLink>
+    <StatePanel v-if="pageState === 'loading'" kind="loading" :title="$tx('Loading report…')" />
+    <StatePanel v-else-if="pageState === 'error'" kind="error" :title="$tx('Could not load report')" :message="pageError" @retry="load">
+      <RouterLink to="/custom" class="btn">{{ $tx('Back to Custom Reports') }}</RouterLink>
     </StatePanel>
 
     <template v-else>
     <header class="page-header">
       <div>
         <h1 class="page-title">
-          {{ form.id ? (form.isSystem ? 'Customise system report' : 'Edit custom report') : 'New custom report' }}
-          <span v-if="form.isSystem" class="badge badge-blue sys-badge">System</span>
+          {{ form.id ? (form.isSystem ? $tx('Customise system report') : $tx('Edit custom report')) : $tx('New custom report') }}
+          <span v-if="form.isSystem" class="badge badge-blue sys-badge">{{ $tx('System') }}</span>
         </h1>
         <p class="page-sub">
           <template v-if="form.isSystem">
-            Changes are saved to this system report. Use “Reset to defaults” to restore the original definition.
+            {{ $tx('Changes are saved to this system report. Use “Reset to defaults” to restore the original definition.') }}
           </template>
-          <template v-else>Connect an API or paste JSON, map attributes, then compose charts and widgets — no deploy needed.</template>
+          <template v-else>{{ $tx('Connect an API or paste JSON, map attributes, then compose charts and widgets — no deploy needed.') }}</template>
         </p>
       </div>
       <div class="row row-wrap">
-        <button v-if="form.id && form.isSystem" class="btn" :disabled="saving" @click="resetToDefaults">Reset to defaults</button>
+        <button v-if="form.id && form.isSystem" class="btn" :disabled="saving" @click="resetToDefaults">{{ $tx('Reset to defaults') }}</button>
         <button
           v-if="form.id"
           class="btn btn-danger-ghost"
@@ -478,72 +445,70 @@ async function deleteThis() {
           :title="form.isSystem ? 'System reports cannot be deleted' : 'Delete report'"
           @click="deleteThis"
         >
-          <AppIcon name="trash" :size="15" /> Delete
+          <AppIcon name="trash" :size="15" /> {{ $tx('Delete') }}
         </button>
-        <RouterLink to="/custom" class="btn">Cancel</RouterLink>
+        <RouterLink to="/custom" class="btn">{{ $tx('Cancel') }}</RouterLink>
         <button class="btn btn-primary" :disabled="saving" @click="save">
-          <AppIcon name="check" :size="16" :stroke="2.4" /> {{ saving ? 'Saving…' : 'Save report' }}
+          <AppIcon name="check" :size="16" :stroke="2.4" /> {{ saving ? $tx('Saving…') : $tx('Save report') }}
         </button>
       </div>
     </header>
 
     <div class="layout">
       <form class="card form" @submit.prevent="save">
-        <!-- 1 Details -->
         <section class="block">
-          <h2 class="card-title">1 · Details</h2>
+          <h2 class="card-title">{{ $tx('1 · Details') }}</h2>
           <div class="field">
-            <label for="cr-name">Report name</label>
+            <label for="cr-name">{{ $tx('Report name') }}</label>
             <input
               id="cr-name"
               v-model="form.name"
               class="input"
               :class="{ bad: touched && !form.name.trim() }"
-              placeholder="e.g. Grievances by category from live API"
+              :placeholder="$tx('e.g. Grievances by category from live API')"
               @blur="touched = true"
             />
-            <span v-if="touched && !form.name.trim()" class="err">Give your report a name.</span>
+            <span v-if="touched && !form.name.trim()" class="err">{{ $tx('Give your report a name.') }}</span>
           </div>
           <div class="field">
-            <label for="cr-desc">Description <span class="opt">(optional)</span></label>
-            <textarea id="cr-desc" v-model="form.description" class="textarea" rows="2" placeholder="What is this report for?" />
+            <label for="cr-desc">{{ $tx('Description') }} <span class="opt">{{ $tx('(optional)') }}</span></label>
+            <textarea id="cr-desc" v-model="form.description" class="textarea" rows="2" :placeholder="$tx('What is this report for?')" />
           </div>
           <div class="field">
-            <label for="cr-cat">Category</label>
+            <label for="cr-cat">{{ $tx('Category') }}</label>
             <select id="cr-cat" v-model="form.category" class="select">
-              <option v-for="c in CATEGORIES" :key="c.id" :value="c.id">{{ c.label }}</option>
+              <option v-for="c in CATEGORIES" :key="c.id" :value="c.id">{{ $tx(c.label) }}</option>
             </select>
           </div>
         </section>
 
-        <!-- 2 Data source -->
         <section class="block">
-          <h2 class="card-title">2 · Data source</h2>
+          <h2 class="card-title">{{ $tx('2 · Data source') }}</h2>
           <div class="source-tabs" role="tablist">
             <button type="button" class="stab" :class="{ on: form.sourceType === 'api' }" @click="form.sourceType = 'api'">
-              <AppIcon name="external" :size="15" /> API endpoint
+              <AppIcon name="external" :size="15" /> {{ $tx('API endpoint') }}
             </button>
             <button type="button" class="stab" :class="{ on: form.sourceType === 'json' }" @click="form.sourceType = 'json'">
-              <AppIcon name="library" :size="15" /> Sample JSON
+              <AppIcon name="library" :size="15" /> {{ $tx('Sample JSON') }}
             </button>
             <button type="button" class="stab" :class="{ on: form.sourceType === 'library' }" @click="form.sourceType = 'library'">
-              <AppIcon name="grid" :size="15" /> Library dataset
+              <AppIcon name="grid" :size="15" /> {{ $tx('Library dataset') }}
             </button>
           </div>
 
           <template v-if="form.sourceType === 'api'">
             <div class="two">
               <div class="field grow">
-                <label for="cr-api">Endpoint URL</label>
+                <label for="cr-api">{{ $tx('Endpoint URL') }}</label>
                 <input
                   id="cr-api"
                   v-model="form.apiEndpoint"
                   class="input"
-                  placeholder="/api/… or https://…"
+                  :placeholder="$tx('/api/… or https://…')"
                 />
               </div>
               <div class="field">
-                <label for="cr-method">Method</label>
+                <label for="cr-method">{{ $tx('Method') }}</label>
                 <select id="cr-method" v-model="form.apiMethod" class="select">
                   <option>GET</option>
                 </select>
@@ -556,16 +521,16 @@ async function deleteThis() {
             <div class="row row-wrap">
               <button type="button" class="btn btn-primary" :disabled="fetchState.loading" @click="loadFromApi()">
                 <AppIcon name="search" :size="15" />
-                {{ fetchState.loading ? 'Fetching…' : 'Fetch & inspect' }}
+                {{ fetchState.loading ? $tx('Fetching…') : $tx('Fetch & inspect') }}
               </button>
-              <span v-if="fetchState.ok" class="ok-pill"><AppIcon name="check" :size="13" /> Loaded</span>
+              <span v-if="fetchState.ok" class="ok-pill"><AppIcon name="check" :size="13" /> {{ $tx('Loaded') }}</span>
               <span v-if="fetchState.error" class="err">{{ fetchState.error }}</span>
             </div>
           </template>
 
           <template v-else-if="form.sourceType === 'json'">
             <div class="field">
-              <label for="cr-json">Paste sample JSON response</label>
+              <label for="cr-json">{{ $tx('Paste sample JSON response') }}</label>
               <textarea
                 id="cr-json"
                 v-model="form.sampleJson"
@@ -576,8 +541,7 @@ async function deleteThis() {
               />
               <span v-if="jsonError" class="err">{{ jsonError }}</span>
               <span class="hint">
-                The pasted JSON is stored with the report and used to map fields here. Whether the backend can render
-                a JSON-source report depends on its data-source support — API endpoints always work.
+                {{ $tx('The pasted JSON is stored with the report and used to map fields here. Whether the backend can render a JSON-source report depends on its data-source support — API endpoints always work.') }}
               </span>
             </div>
             <div class="row row-wrap">
@@ -589,38 +553,37 @@ async function deleteThis() {
 
           <template v-else>
             <div class="field">
-              <label for="cr-base">Library dataset</label>
+              <label for="cr-base">{{ $tx('Library dataset') }}</label>
               <select id="cr-base" v-model="form.baseReportId" class="select">
-                <option v-for="s in sources" :key="s.id" :value="s.id">{{ s.title }}</option>
+                <option v-for="s in sources" :key="s.id" :value="s.id">{{ $tx(s.title) }}</option>
               </select>
             </div>
-            <p v-if="!sources.length" class="hint">No reports in this category yet.</p>
-            <p v-else-if="baseState.loading" class="hint">Loading dataset…</p>
+            <p v-if="!sources.length" class="hint">{{ $tx('No reports in this category yet.') }}</p>
+            <p v-else-if="baseState.loading" class="hint">{{ $tx('Loading dataset…') }}</p>
             <p v-else-if="baseState.error" class="err">{{ baseState.error }}</p>
-            <p v-else-if="!baseSpec" class="hint">This report has no chart data to reuse. Pick another dataset.</p>
+            <p v-else-if="!baseSpec" class="hint">{{ $tx('This report has no chart data to reuse. Pick another dataset.') }}</p>
             <p v-else class="hint">
-              Series: {{ baseSpec.datasets?.map((d) => d.label).join(', ') || '—' }} · {{ baseSpec.labels?.length || 0 }} data points
+              {{ $tx('Series:') }} {{ baseSpec.datasets?.map((d) => $tx(d.label)).join(', ') || '—' }} · {{ $tx('{n} data points', { n: baseSpec.labels?.length || 0 }) }}
             </p>
           </template>
         </section>
 
-        <!-- 3 Field mapping (API / JSON) -->
         <section v-if="form.sourceType !== 'library'" class="block">
-          <h2 class="card-title">3 · Map attributes</h2>
-          <p class="hint">{{ rowCount }} row{{ rowCount === 1 ? '' : 's' }} · {{ activeFields.length }} fields detected</p>
+          <h2 class="card-title">{{ $tx('3 · Map attributes') }}</h2>
+          <p class="hint">{{ rowCount === 1 ? $tx('1 row') : $tx('{n} rows', { n: rowCount }) }} · {{ $tx('{n} fields detected', { n: activeFields.length }) }}</p>
 
           <div class="field">
-            <label for="cr-path">Records path</label>
+            <label for="cr-path">{{ $tx('Records path') }}</label>
             <select id="cr-path" v-model="form.dataPath" class="select" @change="syncWidgetsFromMapping">
               <option v-for="p in arrayPaths" :key="p.path" :value="p.path">
                 {{ p.path }} ({{ p.length }} rows)
               </option>
-              <option v-if="!arrayPaths.length" value="$">Root</option>
+              <option v-if="!arrayPaths.length" value="$">{{ $tx('Root') }}</option>
             </select>
           </div>
 
           <div class="field">
-            <span class="field-label">Available fields</span>
+            <span class="field-label">{{ $tx('Available fields') }}</span>
             <div class="chips">
               <button
                 v-for="f in activeFields"
@@ -639,13 +602,13 @@ async function deleteThis() {
 
           <div class="two">
             <div class="field">
-              <label for="cr-label">Default label field</label>
+              <label for="cr-label">{{ $tx('Default label field') }}</label>
               <select id="cr-label" v-model="form.labelField" class="select" @change="syncWidgetsFromMapping">
                 <option v-for="f in labelFieldOptions" :key="f.key" :value="f.key">{{ f.key }}</option>
               </select>
             </div>
             <div class="field">
-              <label for="cr-val">Default value field</label>
+              <label for="cr-val">{{ $tx('Default value field') }}</label>
               <select id="cr-val" v-model="form.valueField" class="select" @change="syncWidgetsFromMapping">
                 <option v-for="f in numberFieldOptions" :key="f.key" :value="f.key">{{ f.key }}</option>
               </select>
@@ -653,7 +616,7 @@ async function deleteThis() {
           </div>
 
           <div class="field">
-            <span class="field-label">Default series (charts)</span>
+            <span class="field-label">{{ $tx('Default series (charts)') }}</span>
             <div class="checks">
               <label v-for="f in numberFieldOptions" :key="f.key" class="checkline">
                 <input type="checkbox" :checked="form.valueFields.includes(f.key)" @change="toggleField('valueFields', f.key)" />
@@ -663,15 +626,14 @@ async function deleteThis() {
           </div>
         </section>
 
-        <!-- 4 Widgets -->
         <section class="block">
-          <h2 class="card-title">{{ form.sourceType === 'library' ? '3' : '4' }} · Widgets & graphs</h2>
-          <p class="hint">Add one or more visuals for this dataset. Select a widget to configure it.</p>
+          <h2 class="card-title">{{ form.sourceType === 'library' ? '3' : '4' }} · {{ $tx('Widgets & graphs') }}</h2>
+          <p class="hint">{{ $tx('Add one or more visuals for this dataset. Select a widget to configure it.') }}</p>
 
           <div class="palette">
             <button v-for="p in widgetPalette" :key="p.label" type="button" class="pal" @click="addWidget(p)">
               <AppIcon :name="p.icon" :size="16" />
-              {{ p.label }}
+              {{ $tx(p.label) }}
             </button>
           </div>
 
@@ -689,7 +651,7 @@ async function deleteThis() {
                 <strong>{{ w.title || w.type }}</strong>
                 <small>{{ w.type }}{{ w.chartType ? ` · ${w.chartType}` : '' }}</small>
               </span>
-              <button type="button" class="icon-btn sm del" aria-label="Remove widget" @click.stop="removeWidget(w.id)">
+              <button type="button" class="icon-btn sm del" :aria-label="$tx('Remove widget')" @click.stop="removeWidget(w.id)">
                 <AppIcon name="trash" :size="14" />
               </button>
             </button>
@@ -697,13 +659,13 @@ async function deleteThis() {
 
           <template v-if="activeWidget">
             <div class="field">
-              <label :for="`w-title-${activeWidget.id}`">Widget title</label>
-              <input :id="`w-title-${activeWidget.id}`" v-model="activeWidget.title" class="input" placeholder="Optional title" />
+              <label :for="`w-title-${activeWidget.id}`">{{ $tx('Widget title') }}</label>
+              <input :id="`w-title-${activeWidget.id}`" v-model="activeWidget.title" class="input" :placeholder="$tx('Optional title')" />
             </div>
 
             <template v-if="activeWidget.type === 'chart'">
               <div class="field">
-                <span class="field-label">Chart type</span>
+                <span class="field-label">{{ $tx('Chart type') }}</span>
                 <div class="types">
                   <button
                     v-for="t in chartTypes"
@@ -714,28 +676,28 @@ async function deleteThis() {
                     @click="activeWidget.chartType = t.id"
                   >
                     <AppIcon :name="t.icon" :size="18" />
-                    {{ t.label }}
+                    {{ $tx(t.label) }}
                   </button>
                 </div>
               </div>
               <div v-if="form.sourceType !== 'library'" class="two">
                 <div class="field">
-                  <label>Label field</label>
+                  <label>{{ $tx('Label field') }}</label>
                   <select v-model="activeWidget.labelField" class="select">
                     <option v-for="f in labelFieldOptions" :key="f.key" :value="f.key">{{ f.key }}</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label>Sort</label>
+                  <label>{{ $tx('Sort') }}</label>
                   <select v-model="activeWidget.sort" class="select">
-                    <option value="none">Source order</option>
-                    <option value="desc">Highest first</option>
-                    <option value="asc">Lowest first</option>
+                    <option value="none">{{ $tx('Source order') }}</option>
+                    <option value="desc">{{ $tx('Highest first') }}</option>
+                    <option value="asc">{{ $tx('Lowest first') }}</option>
                   </select>
                 </div>
               </div>
               <div v-if="form.sourceType !== 'library'" class="field">
-                <span class="field-label">Value series</span>
+                <span class="field-label">{{ $tx('Value series') }}</span>
                 <div class="checks">
                   <label v-for="f in numberFieldOptions" :key="f.key" class="checkline">
                     <input
@@ -749,12 +711,12 @@ async function deleteThis() {
               </div>
               <div class="two">
                 <div class="field">
-                  <label>Show</label>
+                  <label>{{ $tx('Show') }}</label>
                   <select v-model.number="activeWidget.limit" class="select">
-                    <option :value="0">All data points</option>
-                    <option :value="3">Top 3</option>
-                    <option :value="5">Top 5</option>
-                    <option :value="10">Top 10</option>
+                    <option :value="0">{{ $tx('All data points') }}</option>
+                    <option :value="3">{{ $tx('Top 3') }}</option>
+                    <option :value="5">{{ $tx('Top 5') }}</option>
+                    <option :value="10">{{ $tx('Top 10') }}</option>
                   </select>
                 </div>
                 <label class="check stack-check" :class="{ off: !canStack }">
@@ -767,14 +729,14 @@ async function deleteThis() {
                     :aria-checked="activeWidget.stacked"
                     @click="activeWidget.stacked = !activeWidget.stacked"
                   />
-                  Stack series
+                  {{ $tx('Stack series') }}
                 </label>
               </div>
             </template>
 
             <template v-else-if="activeWidget.type === 'kpis' && form.sourceType !== 'library'">
               <div class="field">
-                <span class="field-label">KPI fields</span>
+                <span class="field-label">{{ $tx('KPI fields') }}</span>
                 <div class="checks">
                   <label v-for="f in numberFieldOptions" :key="f.key" class="checkline">
                     <input type="checkbox" :checked="activeWidget.kpiFields.includes(f.key)" @change="toggleField('kpiFields', f.key)" />
@@ -786,7 +748,7 @@ async function deleteThis() {
 
             <template v-else-if="activeWidget.type === 'table' && form.sourceType !== 'library'">
               <div class="field">
-                <span class="field-label">Columns</span>
+                <span class="field-label">{{ $tx('Columns') }}</span>
                 <div class="checks">
                   <label v-for="f in activeFields" :key="f.key" class="checkline">
                     <input
@@ -802,7 +764,7 @@ async function deleteThis() {
 
             <template v-else-if="activeWidget.type === 'bignumber' && form.sourceType !== 'library'">
               <div class="field">
-                <label>Value field</label>
+                <label>{{ $tx('Value field') }}</label>
                 <select v-model="activeWidget.valueField" class="select">
                   <option v-for="f in numberFieldOptions" :key="f.key" :value="f.key">{{ f.key }}</option>
                 </select>
@@ -810,39 +772,38 @@ async function deleteThis() {
             </template>
 
             <p v-if="form.sourceType === 'library' && activeWidget.type !== 'chart'" class="hint">
-              KPI, table and big-number widgets need an API or pasted JSON source.
+              {{ $tx('KPI, table and big-number widgets need an API or pasted JSON source.') }}
             </p>
           </template>
         </section>
 
         <section class="block last">
-          <h2 class="card-title">Geography</h2>
-          <p class="hint">Plot location-based datasets on a map by configuring zone or woreda boundaries.</p>
+          <h2 class="card-title">{{ $tx('Geography') }}</h2>
+          <p class="hint">{{ $tx('Plot location-based datasets on a map by configuring zone or woreda boundaries.') }}</p>
           <div class="row row-wrap">
-            <RouterLink to="/custom/map-zone" class="btn btn-sm"><AppIcon name="map" :size="14" /> Map by zone</RouterLink>
-            <RouterLink to="/custom/map-woreda" class="btn btn-sm"><AppIcon name="map-pin" :size="14" /> Map by woreda</RouterLink>
+            <RouterLink to="/custom/map-zone" class="btn btn-sm"><AppIcon name="map" :size="14" /> {{ $tx('Map by zone') }}</RouterLink>
+            <RouterLink to="/custom/map-woreda" class="btn btn-sm"><AppIcon name="map-pin" :size="14" /> {{ $tx('Map by woreda') }}</RouterLink>
           </div>
         </section>
       </form>
 
-      <!-- Live preview -->
       <aside class="preview-col">
         <div class="card preview">
           <div class="p-head">
-            <span class="section-label">Live preview</span>
-            <h2 class="p-title">{{ form.name || 'Untitled report' }}</h2>
+            <span class="section-label">{{ $tx('Live preview') }}</span>
+            <h2 class="p-title">{{ form.name || $tx('Untitled report') }}</h2>
             <p v-if="form.description" class="card-sub">{{ form.description }}</p>
             <p class="hint">
-              {{ form.sourceType === 'library' ? 'Library dataset' : form.sourceType === 'api' ? form.apiEndpoint : 'Sample JSON' }}
-              · {{ form.widgets.length }} widget{{ form.widgets.length === 1 ? '' : 's' }}
+              {{ form.sourceType === 'library' ? $tx('Library dataset') : form.sourceType === 'api' ? form.apiEndpoint : $tx('Sample JSON') }}
+              · {{ form.widgets.length === 1 ? $tx('1 widget') : $tx('{n} widgets', { n: form.widgets.length }) }}
             </p>
             <p v-if="usingServerPreview" class="hint">
-              Showing the last saved render from the server — the data source can't be read from the browser, so edits aren't previewed live.
+              {{ $tx('Showing the last saved render from the server — the data source can\'t be read from the browser, so edits aren\'t previewed live.') }}
             </p>
           </div>
           <div class="p-body">
             <div v-for="item in widgetSpecs" :key="item.widget.id" class="p-widget">
-              <div v-if="item.widget.title" class="pw-title">{{ item.widget.title }}</div>
+              <div v-if="item.widget.title" class="pw-title">{{ $tx(item.widget.title) }}</div>
               <div class="pw-viz">
                 <SpecView :spec="item.spec" :height="item.widget.type === 'kpis' ? 180 : 280" />
               </div>
@@ -879,7 +840,7 @@ async function deleteThis() {
 }
 
 .back:hover {
-  color: var(--green-700);
+  color: var(--brand-700);
 }
 
 .layout {
@@ -933,7 +894,7 @@ async function deleteThis() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--green-700);
+  color: var(--brand-700);
   font-weight: 600;
   font-size: 13px;
 }
@@ -952,17 +913,17 @@ async function deleteThis() {
   padding: 10px 8px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
 }
 
 .stab.on {
-  border-color: var(--green-600);
-  background: var(--green-50);
-  color: var(--green-700);
-  box-shadow: 0 0 0 3px rgba(27, 122, 78, 0.12);
+  border-color: var(--brand-600);
+  background: var(--brand-50);
+  color: var(--brand-700);
+  box-shadow: 0 0 0 3px rgba(var(--brand-600-rgb), 0.12);
 }
 
 .textarea.code {
@@ -985,13 +946,13 @@ async function deleteThis() {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   text-align: left;
 }
 
 .chip.num {
-  border-color: #cfe6d9;
-  background: var(--green-50);
+  border-color: var(--brand-border-soft);
+  background: var(--brand-50);
 }
 
 .chip strong {
@@ -1028,18 +989,18 @@ async function deleteThis() {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px dashed #c5d5cb;
+  border: 1px dashed var(--brand-border-dashed);
   border-radius: 12px;
-  background: #f8fbf9;
+  background: var(--brand-tint-3);
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--green-700);
+  color: var(--brand-700);
 }
 
 .pal:hover {
   border-style: solid;
-  border-color: var(--green-600);
-  background: var(--green-50);
+  border-color: var(--brand-600);
+  background: var(--brand-50);
 }
 
 .widget-list {
@@ -1056,14 +1017,14 @@ async function deleteThis() {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   text-align: left;
 }
 
 .witem.on {
-  border-color: var(--green-600);
-  background: var(--green-50);
-  box-shadow: 0 0 0 3px rgba(27, 122, 78, 0.1);
+  border-color: var(--brand-600);
+  background: var(--brand-50);
+  box-shadow: 0 0 0 3px rgba(var(--brand-600-rgb), 0.1);
 }
 
 .widx {
@@ -1073,7 +1034,7 @@ async function deleteThis() {
   height: 24px;
   border-radius: 8px;
   background: var(--text);
-  color: #fff;
+  color: var(--on-dark);
   font-size: 12px;
   font-weight: 700;
 }
@@ -1114,17 +1075,17 @@ async function deleteThis() {
   padding: 12px 6px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
 }
 
 .type.on {
-  border-color: var(--green-600);
-  background: var(--green-50);
-  color: var(--green-700);
-  box-shadow: 0 0 0 3px rgba(27, 122, 78, 0.12);
+  border-color: var(--brand-600);
+  background: var(--brand-50);
+  color: var(--brand-700);
+  box-shadow: 0 0 0 3px rgba(var(--brand-600-rgb), 0.12);
 }
 
 .check {
@@ -1180,7 +1141,7 @@ async function deleteThis() {
   padding: 14px;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .pw-title {

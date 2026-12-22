@@ -1,20 +1,13 @@
-/**
- * Report catalog cache. Everything here comes from the backend API — nothing is bundled.
- *
- * `loadCatalog()` is called once from App.vue on mount; views read the reactive state below.
- */
-import { reactive, ref } from 'vue'
+// Report catalog cache, filled from the API by loadCatalog() (called from App.vue).
+import { reactive, ref, watch } from 'vue'
 import { getCategorySummary, getReportData, listCategories, listReports } from '../api/reports'
+import { preferences } from './usePreferences'
 
-/** Reactive array of catalog reports (mutated in place so `REPORTS` imports stay live). */
+// Mutated in place so `REPORTS` imports stay live.
 export const reports = reactive([])
 export const apiCategories = ref([])
 
-export const catalogState = reactive({
-  loading: false,
-  loaded: false,
-  error: '',
-})
+export const catalogState = reactive({ loading: false, loaded: false, error: '' })
 
 let inflight = null
 
@@ -25,8 +18,8 @@ export function loadCatalog({ force = false } = {}) {
   catalogState.error = ''
   inflight = Promise.all([listReports(), listCategories().catch(() => [])])
     .then(([items, cats]) => {
-      reports.splice(0, reports.length, ...(Array.isArray(items) ? items : items?.items || []))
-      apiCategories.value = Array.isArray(cats) ? cats : cats?.items || []
+      reports.splice(0, reports.length, ...items)
+      apiCategories.value = cats
       catalogState.loaded = true
     })
     .catch((e) => {
@@ -39,14 +32,9 @@ export function loadCatalog({ force = false } = {}) {
   return inflight
 }
 
-/** Refresh after a create / update / delete / reset. */
-export function reloadCatalog() {
-  return loadCatalog({ force: true })
-}
+export const reloadCatalog = () => loadCatalog({ force: true })
 
-/* ------------------------------------------------------- category summaries */
-
-/** id -> { status: 'loading' | 'ready' | 'error', kpis: [], error } */
+// id -> { status: 'loading' | 'ready' | 'error', kpis, error }
 export const categorySummaries = reactive({})
 
 export function loadCategorySummary(id, { force = false } = {}) {
@@ -62,12 +50,10 @@ export function loadCategorySummary(id, { force = false } = {}) {
     })
 }
 
-/* ---------------------------------------------------------- preview specs */
-
 const previews = reactive({}) // id -> { status, spec }
 const pending = new Map()
 
-/** Lazily fetch a report's first widget spec for card thumbnails. Cached per report id. */
+/** Fetch a report's first widget spec for card thumbnails, once per report. */
 export function loadPreview(id) {
   if (previews[id]?.status === 'ready' || previews[id]?.status === 'error') return Promise.resolve()
   if (pending.has(id)) return pending.get(id)
@@ -85,6 +71,9 @@ export function loadPreview(id) {
 }
 
 export const getPreview = (id) => previews[id] || { status: 'idle', spec: null }
+
+// Thumbnails show dates in the user's calendar.
+watch(() => preferences.value.calendar, () => clearPreview())
 
 export function clearPreview(id) {
   if (id) delete previews[id]

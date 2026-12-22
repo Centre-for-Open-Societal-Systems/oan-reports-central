@@ -37,6 +37,8 @@ api:
     # Comma-separated. Not needed when the SPA is served from the same host (ingress / nginx proxy).
     CORS_ORIGINS: ""
     UPSTREAM_TIMEOUT_SECONDS: "20"
+    # Sections left out of the app and its API; "" shows Custom Reports and Schedule.
+    HIDDEN_SECTIONS: "custom,schedule"
 
   # Upstream chart services (see /postman). Leave blank until each service is available.
   upstreams:
@@ -46,9 +48,18 @@ api:
     livestock: ""
     crop: ""
     gateway: ""
+    da: ""
+    messaging: ""
+    partner: ""
+    consent: ""
+    sandbox: ""
+  # Messaging takes a stats-reader token and the sandbox an admin sign-in: pass
+  # UPSTREAM_MESSAGING_TOKEN and UPSTREAM_SANDBOX_PASSWORD from a Secret through extraEnv.
+  sandboxUsername: ""
 
-  # Keycloak client-credentials token for the upstreams in `services` (the registry dashboard-apis
-  # check its audience and charts:read role). Empty tokenUrl: no token is sent.
+  # Keycloak client-credentials token for the upstreams in `services`. The registry dashboard-apis
+  # and DA check its audience and charts:read role; grievance needs Grievance Stat Daily read for
+  # this client's user. Empty tokenUrl: no token is sent.
   upstreamAuth:
     # e.g. https://keycloak.<domain>/realms/<realm>/protocol/openid-connect/token
     tokenUrl: ""
@@ -56,7 +67,18 @@ api:
     # Existing Secret holding the client secret (key secretKey).
     existingSecret: ""
     secretKey: client-secret
-    services: farmer,livestock,crop
+    services: farmer,livestock,crop,grievance,da,partner,consent
+
+  # User sign-in through oan_auth_service (IAM login options). Empty apiBaseUrl: no sign-in, and
+  # theme/language stay in the browser. The UI origin must be listed in `return_origins` of every
+  # `OAN IAM Service` row offered, and the UI must be served under IAM's cookie parent domain.
+  auth:
+    # e.g. https://auth.<domain>
+    apiBaseUrl: ""
+    # Comma-separated oan_auth_service roles allowed in; empty = any signed-in user.
+    allowedRoles: ""
+    # Public origin of the UI, e.g. https://reports.<domain> (the URL IAM redirects back to).
+    publicBaseUrl: ""
 
   # Extra env vars (list of EnvVar objects)
   extraEnv: []

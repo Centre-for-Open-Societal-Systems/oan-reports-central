@@ -75,3 +75,22 @@ def test_registry_upstream_gets_bearer_token(transport):
     assert "grant_type=client_credentials" in body
     assert "client_id=oan-reports-central" in body
     assert rec.chart_requests()[0].headers["Authorization"] == "Bearer tok-1"
+
+
+def test_token_is_reused_and_not_sent_to_a2c(transport):
+    rec = transport(Recorder())
+    s = settings(oidc_client_id="reuse-test", upstream_grievance_base_url="http://grievance.test")
+    fetch("farmer", s)
+    fetch("grievance", s)
+    data, meta = asyncio.run(upstream.fetch_chart(service="a2c", chart_key="a2cKpis", settings=s))
+    assert meta["upstream_ok"]
+    assert rec.tokens_issued == 1
+    charts = rec.chart_requests()
+    assert [r.headers.get("Authorization") for r in charts] == ["Bearer tok-1", "Bearer tok-1", None]
+
+
+def test_token_failure_is_reported_not_raised(transport):
+    transport(Recorder(token_status=401))
+    data, meta = fetch("farmer", settings(oidc_client_id="denied-test"))
+    assert data == [] and not meta["upstream_ok"]
+    assert "401" in meta["error"]

@@ -20,8 +20,8 @@ function pathJoin(base, key) {
   return /^\d+$/.test(String(key)) ? `${base}[${key}]` : `${base}.${key}`
 }
 
-/** Resolve a dotted/bracket path against a value. Empty path returns root. */
-export function getByPath(root, path) {
+/** Resolve a dotted/bracket path such as `data.items[0]`; an empty path returns the root. */
+function getByPath(root, path) {
   if (!path) return root
   const parts = String(path)
     .replace(/\[(\d+)\]/g, '.$1')
@@ -35,10 +35,7 @@ export function getByPath(root, path) {
   return cur
 }
 
-/**
- * Find array-of-object candidates in a JSON tree.
- * Returns [{ path, length, fields }].
- */
+/** Arrays of objects found in a JSON tree, shortest path first: [{ path, length, fields, sample }]. */
 export function findArrayPaths(root, { maxDepth = 4 } = {}) {
   const out = []
   function walk(node, path, depth) {
@@ -57,11 +54,10 @@ export function findArrayPaths(root, { maxDepth = 4 } = {}) {
   }
   if (Array.isArray(root)) walk(root, '$', 0)
   else walk(root, '', 0)
-  // Prefer shorter paths / larger arrays
   return out.sort((a, b) => a.path.length - b.path.length || b.length - a.length)
 }
 
-/** Leaf field keys on an object (one level + nested one level as dotted). */
+/** Scalar fields of an object, including one nested level as `parent.child`. */
 export function discoverFields(obj) {
   if (!isPlainObject(obj)) return []
   const fields = []
@@ -99,31 +95,28 @@ function asNumber(v) {
   return Number.isFinite(n) ? n : 0
 }
 
-/** Normalize source JSON into an array of row objects using dataPath. */
+/** Rows (objects) at `dataPath`; with no path, the root array or a `data` array envelope. */
 export function extractRows(root, dataPath) {
   if (root == null) return []
   if (!dataPath || dataPath === '$') {
     if (Array.isArray(root)) return root.filter(isPlainObject)
     if (isPlainObject(root)) {
-      // Prefer nested `.data` array when present (common API envelope)
       if (Array.isArray(root.data) && root.data.every(isPlainObject)) return root.data
       return [root]
     }
     return []
   }
-  const node = getByPath(root, dataPath === '$' ? '' : dataPath)
+  const node = getByPath(root, dataPath)
   if (Array.isArray(node)) return node.filter(isPlainObject)
   if (isPlainObject(node)) return [node]
   return []
 }
 
-const SERIES_COLORS = ['#1b7a4e', '#e67e22', '#1d6fa5', '#7c3aed', '#be123c', '#0f766e', '#a16207']
+// Token references, resolved to colours by BaseChart (see styles/tokens.css).
+const SERIES_COLORS = ['--series-1', '--series-2', '--series-3', '--series-4', '--series-5', '--series-6', '--series-7']
 
-/**
- * Build a SpecView-compatible spec from rows + widget config.
- * widget: { type, chartType, title, labelField, valueFields[], kpiFields[], columnFields[], valueField, sort, limit, stacked }
- */
-export function buildSpecFromRows(rows, widget = {}) {
+/** SpecView spec for one widget over `rows` (the browser-side twin of backend spec_builder.py). */
+function buildSpecFromRows(rows, widget = {}) {
   const type = widget.type || 'chart'
   if (!rows?.length) {
     return { kind: 'bignumber', value: '—', label: 'No data', hint: 'Load a data source and map fields.' }
@@ -210,7 +203,6 @@ export function buildSpecFromRows(rows, widget = {}) {
   }
 }
 
-/** Create a blank widget definition. */
 export function createWidget(partial = {}) {
   return {
     id: uid('w'),
@@ -231,13 +223,7 @@ export function createWidget(partial = {}) {
 
 /** Fetch JSON from an API endpoint (relative or absolute). */
 export async function fetchJsonEndpoint(url, { method = 'GET', headers } = {}) {
-  const res = await fetch(resolveUrl(url), {
-    method,
-    headers: {
-      Accept: 'application/json',
-      ...(headers || {}),
-    },
-  })
+  const res = await fetch(resolveUrl(url), { method, headers: { Accept: 'application/json', ...headers } })
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText || 'request failed'}`)
   const text = await res.text()
   const parsed = parseJsonText(text)
@@ -245,7 +231,7 @@ export async function fetchJsonEndpoint(url, { method = 'GET', headers } = {}) {
   return { text, data: parsed.data }
 }
 
-/** Suggest a sensible default mapping from discovered array paths. */
+/** Default field mapping for the first (shortest-path) array. */
 export function suggestMapping(paths) {
   const best = paths[0]
   if (!best) return { dataPath: '', labelField: '', valueFields: [], kpiFields: [], columnFields: [] }
@@ -262,20 +248,15 @@ export function suggestMapping(paths) {
   }
 }
 
-/* ------------------------------------------------------- custom report specs */
-
-/** Resolve rows for a custom report that uses API/JSON data (parsed client-side). */
-export function getCustomReportRows(def) {
-  if (!def || def.sourceType === 'library' || !def.sourceType) return null
-  const parsed = def.parsedData != null ? { ok: true, data: def.parsedData } : parseJsonText(def.sampleJson || '')
-  if (!parsed.ok) return null
-  return extractRows(parsed.data, def.dataPath || '$')
+function customReportRows(def) {
+  const parsed = def.parsedData != null ? { ok: true, data: def.parsedData } : parseJsonText(def.sampleJson)
+  return parsed.ok ? extractRows(parsed.data, def.dataPath || '$') : []
 }
 
 const NO_BASE_SPEC = { kind: 'bignumber', value: '—', label: 'No data', hint: 'Pick a source report that has a chart.' }
 
-/** Re-shape an existing chart spec (e.g. from a system report) using a widget's chart settings. */
-export function buildLibraryChartSpec(base, def) {
+/** Re-shape an existing chart spec (e.g. from a system report) with a widget's chart settings. */
+function buildLibraryChartSpec(base, def) {
   if (!base || base.kind !== 'chart' || !base.datasets?.length) return NO_BASE_SPEC
   let idx = base.labels.map((_, i) => i)
   const first = base.datasets[0].data
@@ -299,31 +280,13 @@ export function buildLibraryChartSpec(base, def) {
 }
 
 /**
- * Build every widget spec for a custom report definition from dynamic rows.
- * For library-backed definitions pass `{ baseSpec }` (a chart spec fetched from the API).
+ * Every widget spec for a builder form. A library-backed form reshapes `baseSpec`, the source
+ * report's chart; API and JSON forms map the loaded rows, with the form's mapping as defaults.
  */
 export function buildCustomWidgetSpecs(def, { baseSpec } = {}) {
-  if (!def) return []
-  const widgets = def.widgets?.length
-    ? def.widgets
-    : [
-        createWidget({
-          type: 'chart',
-          chartType: def.chartType || 'bar',
-          title: def.name,
-          labelField: def.labelField,
-          valueFields: def.valueFields || [],
-          kpiFields: def.kpiFields || [],
-          columnFields: def.columnFields || [],
-          valueField: def.valueField,
-          sort: def.sort || 'none',
-          limit: def.limit || 0,
-          stacked: !!def.stacked,
-        }),
-      ]
-
+  const widgets = def.widgets
   if (def.sourceType === 'api' || def.sourceType === 'json') {
-    const rows = getCustomReportRows(def) || []
+    const rows = customReportRows(def)
     return widgets.map((w) => ({
       widget: w,
       spec: buildSpecFromRows(rows, {
@@ -346,9 +309,4 @@ export function buildCustomWidgetSpecs(def, { baseSpec } = {}) {
       spec: { kind: 'bignumber', value: '—', label: 'Library source', hint: 'Switch to API or JSON for KPI/table widgets.' },
     }
   })
-}
-
-/** Primary chart/widget spec for a custom report definition (list preview). */
-export function buildCustomSpec(def, opts) {
-  return buildCustomWidgetSpecs(def, opts)[0]?.spec || null
 }

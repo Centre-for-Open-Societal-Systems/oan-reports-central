@@ -21,6 +21,7 @@ import {
 import { catalogState, loadCatalog, loadCategorySummary } from '../composables/useCatalog'
 import { persistedRef } from '../utils/storage'
 import { settings } from '../composables/useStores'
+import { session } from '../composables/usePreferences'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,7 +54,7 @@ const reports = computed(() => {
   return activeTag.value === 'all' ? categoryReports.value : categoryReports.value.filter((r) => r.tag === activeTag.value)
 })
 
-/* ----- catalog + category KPI state (all from the API) ----- */
+
 const catalogLoading = computed(() => catalogState.loading && !catalogState.loaded)
 const catalogEmpty = computed(() => catalogState.loaded && !REPORTS.length)
 
@@ -73,23 +74,22 @@ function clearSearch() {
   <div class="page">
     <header class="page-header">
       <div>
-        <h1 class="page-title">Report Library</h1>
+        <h1 class="page-title">{{ $tx('Report Library') }}</h1>
         <p class="page-sub">
           <template v-if="REPORTS.length">
-            {{ REPORTS.length }} report{{ REPORTS.length === 1 ? '' : 's' }} across credit, registries and grievances.
-            Pick a category, filter, and open any report for the full view.
+            {{ $tx(REPORTS.length === 1 ? '{n} report across credit, registries and grievances.' : '{n} reports across credit, registries and grievances.', { n: REPORTS.length }) }}
+            {{ $tx('Pick a category, filter, and open any report for the full view.') }}
           </template>
-          <template v-else>Pick a category, filter, and open any report for the full view.</template>
+          <template v-else>{{ $tx('Pick a category, filter, and open any report for the full view.') }}</template>
         </p>
       </div>
-      <RouterLink to="/custom/new" class="btn btn-primary">
-        <AppIcon name="plus" :size="16" :stroke="2.4" /> New Custom Report
+      <RouterLink v-if="!session.hidden.includes('custom')" to="/custom/new" class="btn btn-primary">
+        <AppIcon name="plus" :size="16" :stroke="2.4" /> {{ $tx('New Custom Report') }}
       </RouterLink>
     </header>
 
     <CategoryTabs :active="searching ? null : categoryId" />
 
-    <!-- ===================== catalog loading / error / empty ===================== -->
     <StatePanel v-if="catalogLoading" class="top-gap" kind="loading" title="Loading reports…" message="Fetching the report catalog from the API." />
     <StatePanel
       v-else-if="catalogState.error && !catalogState.loaded"
@@ -106,23 +106,21 @@ function clearSearch() {
       title="No reports available yet"
       message="The reporting API returned an empty catalog. Once reports are seeded on the backend they will appear here."
     >
-      <button class="btn" @click="retryCatalog">Refresh</button>
+      <button class="btn" @click="retryCatalog">{{ $tx('Refresh') }}</button>
     </StatePanel>
 
     <template v-else>
-      <!-- ===================== search results banner ===================== -->
       <section v-if="searching" class="search-banner card">
         <div class="row">
           <AppIcon name="search" :size="18" class="sb-ic" />
           <div>
-            <strong>{{ reports.length }} result{{ reports.length === 1 ? '' : 's' }}</strong>
-            for “{{ query }}” across all categories
+            <strong>{{ $tx(reports.length === 1 ? '{n} result' : '{n} results', { n: reports.length }) }}</strong>
+            {{ $tx('for “{query}” across all categories', { query }) }}
           </div>
         </div>
-        <button class="btn btn-sm" @click="clearSearch"><AppIcon name="x" :size="14" /> Clear search</button>
+        <button class="btn btn-sm" @click="clearSearch"><AppIcon name="x" :size="14" /> {{ $tx('Clear search') }}</button>
       </section>
 
-      <!-- ===================== category overview ===================== -->
       <template v-else>
         <section class="kpi-row">
           <template v-if="summary.status === 'loading' && !kpis.length">
@@ -130,37 +128,35 @@ function clearSearch() {
           </template>
           <KpiCard v-for="k in kpis" :key="k.label" v-bind="k" />
           <p v-if="summary.status === 'error'" class="kpi-note">
-            Category summary unavailable: {{ summary.error }}
-            <button class="link" @click="retrySummary">Retry</button>
+            {{ $tx('Category summary unavailable:') }} {{ summary.error }}
+            <button class="link" @click="retrySummary">{{ $tx('Retry') }}</button>
           </p>
-          <p v-else-if="summary.status === 'ready' && !kpis.length" class="kpi-note">No summary metrics reported for this category yet.</p>
+          <p v-else-if="summary.status === 'ready' && !kpis.length" class="kpi-note">{{ $tx('No summary metrics reported for this category yet.') }}</p>
         </section>
 
         <div class="toolbar-row">
-          <p class="cat-desc">{{ category?.description }}</p>
+          <p class="cat-desc">{{ $tx(category?.description) }}</p>
           <div v-if="category?.dashboardUrl" class="row row-wrap">
             <a :href="category.dashboardUrl" target="_blank" rel="noopener" class="btn btn-soft">
-              Open Dashboard <AppIcon name="external" :size="15" />
+              {{ $tx('Open Dashboard') }} <AppIcon name="external" :size="15" />
             </a>
           </div>
         </div>
       </template>
 
-      <!-- ===================== filters + view toggle ===================== -->
       <div class="filter-row">
         <FilterChips v-if="!searching" v-model="activeTag" :chips="chips" />
-        <span v-else class="muted-note">Showing matches from every category</span>
-        <div class="segmented" role="group" aria-label="Layout">
+        <span v-else class="muted-note">{{ $tx('Showing matches from every category') }}</span>
+        <div class="segmented" role="group" :aria-label="$tx('Layout')">
           <button :class="{ active: view === 'grid' }" aria-label="Grid view" @click="view = 'grid'">
-            <AppIcon name="grid" :size="16" /> Grid
+            <AppIcon name="grid" :size="16" /> {{ $tx('Grid') }}
           </button>
           <button :class="{ active: view === 'list' }" aria-label="List view" @click="view = 'list'">
-            <AppIcon name="list" :size="16" /> List
+            <AppIcon name="list" :size="16" /> {{ $tx('List') }}
           </button>
         </div>
       </div>
 
-      <!-- ===================== reports ===================== -->
       <section v-if="reports.length" class="reports" :class="view">
         <ReportCard v-for="rep in reports" :key="rep.id" :report="rep" :view="view" :show-category="searching" />
       </section>
@@ -168,14 +164,14 @@ function clearSearch() {
       <div v-else class="empty card">
         <AppIcon name="search" :size="28" />
         <template v-if="searching">
-          <h3>No reports found</h3>
-          <p>Try a different search term or clear the filters.</p>
-          <button class="btn" @click="clearSearch">Back to library</button>
+          <h3>{{ $tx('No reports found') }}</h3>
+          <p>{{ $tx('Try a different search term or clear the filters.') }}</p>
+          <button class="btn" @click="clearSearch">{{ $tx('Back to library') }}</button>
         </template>
         <template v-else>
-          <h3>No reports in {{ category?.label || 'this category' }} yet</h3>
-          <p>Create a custom report or seed this category on the backend.</p>
-          <RouterLink to="/custom/new" class="btn btn-primary">+ New Custom Report</RouterLink>
+          <h3>{{ $tx('No reports in {category} yet', { category: category?.label ? $tx(category.label) : $tx('this category') }) }}</h3>
+          <p>{{ $tx('Create a custom report or seed this category on the backend.') }}</p>
+          <RouterLink v-if="!session.hidden.includes('custom')" to="/custom/new" class="btn btn-primary">+ {{ $tx('New Custom Report') }}</RouterLink>
         </template>
       </div>
     </template>
@@ -227,7 +223,7 @@ function clearSearch() {
 }
 
 .sb-ic {
-  color: var(--green-600);
+  color: var(--brand-600);
 }
 
 .reports.grid {
@@ -239,7 +235,7 @@ function clearSearch() {
 .kpi-skel {
   height: 108px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(90deg, var(--border-soft), #f4f7f5, var(--border-soft));
+  background: linear-gradient(90deg, var(--border-soft), var(--brand-tint-shimmer), var(--border-soft));
   background-size: 200% 100%;
   animation: shimmer 1.3s linear infinite;
 }

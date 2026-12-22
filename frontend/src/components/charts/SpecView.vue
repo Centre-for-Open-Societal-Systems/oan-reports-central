@@ -13,7 +13,6 @@ defineProps({
 
 <template>
   <div v-if="spec" class="spec" :class="{ mini }" :style="mini ? null : { '--h': typeof height === 'number' ? `${height}px` : height }">
-    <!-- chart -->
     <div v-if="spec.kind === 'chart'" class="canvas">
       <BaseChart
         :type="spec.type"
@@ -29,12 +28,11 @@ defineProps({
       />
     </div>
 
-    <!-- KPI tiles -->
     <div v-else-if="spec.kind === 'kpis'" class="kpis">
       <template v-if="mini">
         <div v-for="item in spec.items.slice(0, 4)" :key="item.label" class="mini-kpi" :class="item.tone">
           <span class="mk-val">{{ item.value }}</span>
-          <span class="mk-lbl">{{ item.label }}</span>
+          <span class="mk-lbl">{{ $tx(item.label) }}</span>
         </div>
       </template>
       <template v-else>
@@ -42,19 +40,16 @@ defineProps({
       </template>
     </div>
 
-    <!-- table -->
     <SpecTable v-else-if="spec.kind === 'table'" :columns="spec.columns" :rows="spec.rows" :mini="mini" />
 
-    <!-- gauge -->
     <div v-else-if="spec.kind === 'gauge'" class="canvas gauge-box">
       <GaugeChart :value="spec.value" :max="spec.max" :label="spec.label" :caption="spec.caption" :mini="mini" />
     </div>
 
-    <!-- big number -->
     <div v-else-if="spec.kind === 'bignumber'" class="big">
       <span class="big-val">{{ spec.value }}</span>
-      <span class="big-lbl">{{ spec.label }}</span>
-      <span v-if="!mini && spec.hint" class="big-hint">{{ spec.hint }}</span>
+      <span class="big-lbl">{{ $tx(spec.label) }}</span>
+      <span v-if="!mini && spec.hint" class="big-hint">{{ $tx(spec.hint) }}</span>
     </div>
   </div>
 </template>
@@ -93,8 +88,8 @@ defineProps({
   gap: 2px;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #f6faf7;
-  border: 1px solid #e6f0ea;
+  background: var(--brand-tint-2);
+  border: 1px solid var(--brand-border-faint);
   min-width: 0;
 }
 
@@ -103,7 +98,7 @@ defineProps({
   font-size: 19px;
   font-weight: 600;
   line-height: 1.1;
-  color: var(--green-700);
+  color: var(--brand-700);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -141,7 +136,7 @@ defineProps({
   font-size: 84px;
   font-weight: 600;
   line-height: 1;
-  color: var(--green-700);
+  color: var(--brand-700);
 }
 
 .big-lbl {

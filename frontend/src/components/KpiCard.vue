@@ -20,7 +20,7 @@ const deltaGood = computed(() => (props.delta == null ? null : props.invert ? pr
 <template>
   <div class="kpi" :class="[tone, { compact }]">
     <div class="top">
-      <span class="label">{{ label }}</span>
+      <span class="label">{{ $tx(label) }}</span>
       <span v-if="icon" class="ico"><AppIcon :name="icon" :size="16" /></span>
     </div>
     <div class="value">{{ value }}</div>
@@ -29,15 +29,15 @@ const deltaGood = computed(() => (props.delta == null ? null : props.invert ? pr
         <AppIcon :name="delta >= 0 ? 'trending-up' : 'trending-down'" :size="13" :stroke="2.3" />
         {{ delta > 0 ? '+' : '' }}{{ delta }}{{ deltaUnit }}
       </span>
-      <span v-if="hint" class="hint">{{ hint }}</span>
+      <span v-if="hint" class="hint">{{ $tx(hint) }}</span>
     </div>
   </div>
 </template>
 
 <style scoped>
 .kpi {
-  --accent: var(--green-600);
-  --accent-bg: var(--green-50);
+  --accent: var(--brand-600);
+  --accent-bg: var(--brand-50);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -133,8 +133,8 @@ const deltaGood = computed(() => (props.delta == null ? null : props.invert ? pr
 }
 
 .delta.up {
-  color: var(--green-700);
-  background: var(--green-50);
+  color: var(--brand-700);
+  background: var(--brand-50);
 }
 
 .delta.down {

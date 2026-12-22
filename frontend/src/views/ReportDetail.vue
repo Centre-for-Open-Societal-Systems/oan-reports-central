@@ -11,11 +11,12 @@ import { getReportData } from '../api/reports'
 import { specInsights, specToTable } from '../utils/specHelpers'
 import { fmtValue } from '../utils/format'
 import { showToast } from '../composables/useToast'
+import { preferences, session } from '../composables/usePreferences'
 
 const route = useRoute()
 const reportId = computed(() => route.params.reportId)
 
-/* ----- filters (sent to the API as query params) ----- */
+// Filters go to the API as query parameters.
 const range = ref('90d')
 const region = ref('all')
 const compare = ref('none')
@@ -25,7 +26,6 @@ const params = computed(() => ({
   compare: compare.value === 'none' ? undefined : compare.value,
 }))
 
-/* ----- data ----- */
 const state = ref('loading') // loading | ready | error
 const error = ref('')
 const result = ref(null)
@@ -48,7 +48,7 @@ async function load() {
 }
 
 onMounted(load)
-watch(params, load)
+watch([params, () => preferences.value.calendar], load)
 onBeforeUnmount(() => controller?.abort())
 
 const notFound = computed(() => state.value === 'error' && /404|not found/i.test(error.value))
@@ -93,7 +93,7 @@ function exportCsv() {
       :to="category ? { name: 'library-category', params: { category: category.id } } : { name: 'library-home' }"
       class="back"
     >
-      <AppIcon name="arrow-left" :size="16" :stroke="2.2" /> Back to {{ category ? category.label : 'library' }}
+      <AppIcon name="arrow-left" :size="16" :stroke="2.2" /> {{ category ? $tx('Back to {category}', { category: $tx(category.label) }) : $tx('Back to library') }}
     </RouterLink>
 
     <!-- initial load / hard failure (no report meta to show) -->
@@ -105,50 +105,49 @@ function exportCsv() {
       :message="error"
       @retry="load"
     >
-      <RouterLink :to="{ name: 'library-home' }" class="btn">Back to library</RouterLink>
+      <RouterLink :to="{ name: 'library-home' }" class="btn">{{ $tx('Back to library') }}</RouterLink>
     </StatePanel>
 
     <template v-else-if="report">
       <header class="page-header head">
         <div>
           <div class="row crumbs">
-            <span v-if="report.tag" class="tag">{{ report.tag }}</span>
-            <span v-if="report.is_system" class="badge badge-blue">System report</span>
-            <span v-if="category" class="meta"><AppIcon :name="category.icon || 'library'" :size="14" /> {{ category.label }}</span>
+            <span v-if="report.tag" class="tag">{{ $tx(report.tag) }}</span>
+            <span v-if="report.is_system" class="badge badge-blue">{{ $tx('System report') }}</span>
+            <span v-if="category" class="meta"><AppIcon :name="category.icon || 'library'" :size="14" /> {{ $tx(category.label) }}</span>
             <span v-if="report.frequency" class="meta">
-              <AppIcon name="clock" :size="14" /> Refreshed {{ String(report.frequency).toLowerCase() }}
+              <AppIcon name="clock" :size="14" /> {{ $tx('Refreshed {frequency}', { frequency: $tx(report.frequency).toLowerCase() }) }}
             </span>
           </div>
-          <h1 class="page-title">{{ report.title }}</h1>
-          <p class="page-sub">{{ report.description }}</p>
+          <h1 class="page-title">{{ $tx(report.title) }}</h1>
+          <p class="page-sub">{{ $tx(report.description) }}</p>
         </div>
         <div class="row row-wrap">
-          <button class="btn" :disabled="!table" @click="exportCsv"><AppIcon name="download" :size="16" /> Export CSV</button>
-          <RouterLink :to="{ path: '/schedule', query: { report: report.id } }" class="btn">
-            <AppIcon name="calendar" :size="16" /> Schedule
+          <button class="btn" :disabled="!table" @click="exportCsv"><AppIcon name="download" :size="16" /> {{ $tx('Export CSV') }}</button>
+          <RouterLink v-if="!session.hidden.includes('schedule')" :to="{ path: '/schedule', query: { report: report.id } }" class="btn">
+            <AppIcon name="calendar" :size="16" /> {{ $tx('Schedule') }}
           </RouterLink>
-          <RouterLink :to="{ path: '/custom/new', query: { id: report.id } }" class="btn btn-primary">
-            <AppIcon name="sliders" :size="16" /> Customise
+          <RouterLink v-if="!session.hidden.includes('custom')" :to="{ path: '/custom/new', query: { id: report.id } }" class="btn btn-primary">
+            <AppIcon name="sliders" :size="16" /> {{ $tx('Customise') }}
           </RouterLink>
         </div>
       </header>
 
-      <!-- filters -->
       <section class="filters card">
-        <span class="f-title"><AppIcon name="filter" :size="15" /> Filters</span>
+        <span class="f-title"><AppIcon name="filter" :size="15" /> {{ $tx('Filters') }}</span>
         <div class="field">
-          <label for="f-range">Period</label>
+          <label for="f-range">{{ $tx('Period') }}</label>
           <select id="f-range" v-model="range" class="select">
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-            <option value="12m">Last 12 months</option>
-            <option value="ytd">Year to date</option>
+            <option value="30d">{{ $tx('Last 30 days') }}</option>
+            <option value="90d">{{ $tx('Last 90 days') }}</option>
+            <option value="12m">{{ $tx('Last 12 months') }}</option>
+            <option value="ytd">{{ $tx('Year to date') }}</option>
           </select>
         </div>
         <div class="field">
-          <label for="f-region">Region</label>
+          <label for="f-region">{{ $tx('Region') }}</label>
           <select id="f-region" v-model="region" class="select">
-            <option value="all">All regions</option>
+            <option value="all">{{ $tx('All regions') }}</option>
             <option>Oromia</option>
             <option>Amhara</option>
             <option>Sidama</option>
@@ -157,22 +156,23 @@ function exportCsv() {
           </select>
         </div>
         <div class="field">
-          <label for="f-compare">Compare to</label>
+          <label for="f-compare">{{ $tx('Compare to') }}</label>
           <select id="f-compare" v-model="compare" class="select">
-            <option value="none">No comparison</option>
-            <option value="prev">Previous period</option>
-            <option value="year">Same period last year</option>
+            <option value="none">{{ $tx('No comparison') }}</option>
+            <option value="prev">{{ $tx('Previous period') }}</option>
+            <option value="year">{{ $tx('Same period last year') }}</option>
           </select>
         </div>
         <p class="f-note">
-          <AppIcon name="info" :size="14" /> Sent to the API as <code>range</code>, <code>region</code>, <code>compare</code>; unsupported filters are ignored by the backend.
+          <AppIcon name="info" :size="14" />
+          <span>{{ $tx('Sent to the API as') }} <code>range</code>, <code>region</code>, <code>compare</code>; {{ $tx('unsupported filters are ignored by the backend.') }}</span>
         </p>
       </section>
 
       <div v-if="state === 'ready' && !upstream.ok" class="warn-banner" role="alert">
         <AppIcon name="info" :size="16" />
         <span>
-          The upstream data source reported a problem{{ upstream.error ? `: ${upstream.error}` : '.' }} Figures below may be missing or stale.
+          {{ $tx('The upstream data source reported a problem') }}{{ upstream.error ? `: ${upstream.error}` : '.' }} {{ $tx('Figures below may be missing or stale.') }}
         </span>
       </div>
 
@@ -184,11 +184,12 @@ function exportCsv() {
         title="No data for this report yet"
         message="The API returned no widgets. Check the report's data source or add a widget in the builder."
       >
-        <RouterLink :to="{ path: '/custom/new', query: { id: report.id } }" class="btn">Open in builder</RouterLink>
+        <RouterLink v-if="!session.hidden.includes('custom')" :to="{ path: '/custom/new', query: { id: report.id } }" class="btn">
+          {{ $tx('Open in builder') }}
+        </RouterLink>
       </StatePanel>
 
       <template v-else>
-        <!-- headline stats -->
         <section v-if="insights.length" class="insights">
           <div v-for="s in insights" :key="s.label" class="ins card">
             <span class="ins-l">{{ s.label }}</span>
@@ -197,11 +198,13 @@ function exportCsv() {
           </div>
         </section>
 
-        <!-- primary visual -->
         <section class="card main-panel">
           <div class="panel-head">
-            <h2 class="card-title">{{ primary.widget.title || report.title }}</h2>
-            <span v-if="asOf" class="card-sub">As of {{ fmtValue(asOf, 'datetime') }}</span>
+            <h2 class="card-title">{{ $tx(primary.widget.title || report.title) }}</h2>
+            <span v-if="asOf" class="card-sub">
+              {{ $tx('As of {time}', { time: fmtValue(asOf, 'datetime') }) }}
+              <template v-if="result?.meta.monthsCalendar === 'gregorian'"> · {{ $tx('Months are Gregorian: this service can’t group by Ethiopian month yet') }}</template>
+            </span>
           </div>
           <SpecView :spec="spec" :height="mainHeight" />
         </section>
@@ -209,28 +212,26 @@ function exportCsv() {
         <!-- extra widgets + any panels nested in the primary spec -->
         <section v-if="extras.length || spec?.extra?.length" class="extras" :class="{ single: extras.length + (spec?.extra?.length || 0) === 1 }">
           <div v-for="w in extras" :key="w.widget.id || w.widget.title" class="card panel">
-            <div class="panel-head"><h2 class="card-title">{{ w.widget.title }}</h2></div>
+            <div class="panel-head"><h2 class="card-title">{{ $tx(w.widget.title) }}</h2></div>
             <SpecView :spec="w.spec" :height="extraHeight(w.spec)" />
           </div>
           <div v-for="ex in spec?.extra || []" :key="ex.title" class="card panel">
-            <div class="panel-head"><h2 class="card-title">{{ ex.title }}</h2></div>
+            <div class="panel-head"><h2 class="card-title">{{ $tx(ex.title) }}</h2></div>
             <SpecView :spec="ex.spec" :height="extraHeight(ex.spec)" />
           </div>
         </section>
 
-        <!-- data table -->
         <section v-if="table && spec.kind !== 'table' && table.rows.length" class="card table-card">
           <div class="panel-head pad">
-            <h2 class="card-title">Data</h2>
-            <span class="card-sub">{{ table.rows.length }} rows</span>
+            <h2 class="card-title">{{ $tx('Data') }}</h2>
+            <span class="card-sub">{{ $tx('{n} rows', { n: table.rows.length }) }}</span>
           </div>
           <SpecTable :columns="table.columns" :rows="table.rows" />
         </section>
       </template>
 
-      <!-- related -->
       <section v-if="related.length" class="related">
-        <h2 class="section-label">More in {{ category?.label }}</h2>
+        <h2 class="section-label">{{ $tx('More in {category}', { category: $tx(category?.label) }) }}</h2>
         <div class="rel-grid">
           <ReportCard v-for="r in related" :key="r.id" :report="r" />
         </div>
@@ -259,7 +260,7 @@ function exportCsv() {
 }
 
 .back:hover {
-  color: var(--green-700);
+  color: var(--brand-700);
   gap: 11px;
 }
 
@@ -356,7 +357,7 @@ function exportCsv() {
 
 .ins-h {
   font-size: 12.5px;
-  color: var(--green-700);
+  color: var(--brand-700);
   font-weight: 600;
 }
 

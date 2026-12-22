@@ -1,8 +1,10 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import AppBrand from './AppBrand.vue'
 import AppIcon from './AppIcon.vue'
 import { getCategory } from '../data/reports_catalog'
+import { session } from '../composables/usePreferences'
 
 defineProps({ open: Boolean })
 const emit = defineEmits(['close'])
@@ -13,11 +15,13 @@ const section = computed(() => route.meta.section)
 const registries = getCategory('farmer-registry').dashboardUrl
 const a2c = getCategory('access-to-credit').dashboardUrl
 
-const nav = [
-  { label: 'Report Library', to: '/', icon: 'library', section: 'library' },
-  { label: 'Custom Reports', to: '/custom', icon: 'sliders', section: 'custom' },
-  { label: 'Schedule', to: '/schedule', icon: 'calendar', section: 'schedule' },
-]
+const nav = computed(() =>
+  [
+    { label: 'Report Library', to: '/', icon: 'library', section: 'library' },
+    { label: 'Custom Reports', to: '/custom', icon: 'sliders', section: 'custom' },
+    { label: 'Schedule', to: '/schedule', icon: 'calendar', section: 'schedule' },
+  ].filter((item) => !session.hidden.includes(item.section)),
+)
 const dashboards = [
   { label: 'Registries', href: registries },
   { label: 'Access to Credit', href: a2c },
@@ -26,17 +30,13 @@ const dashboards = [
 
 <template>
   <div class="scrim" :class="{ show: open }" @click="emit('close')" />
-  <aside class="sidebar" :class="{ open }" aria-label="Primary">
+  <aside class="sidebar" :class="{ open }" :aria-label="$tx('Primary')">
     <RouterLink to="/" class="brand" @click="emit('close')">
-      <span class="brand-mark"><AppIcon name="sprout" :size="20" :stroke="2.1" /></span>
-      <span class="brand-text">
-        <span class="brand-name">Report Center</span>
-        <span class="brand-sub">OpenAgriNet</span>
-      </span>
+      <AppBrand />
     </RouterLink>
 
     <nav class="nav">
-      <div class="section-label nav-label">Reports</div>
+      <div class="section-label nav-label">{{ $tx('Reports') }}</div>
       <RouterLink
         v-for="item in nav"
         :key="item.to"
@@ -46,13 +46,13 @@ const dashboards = [
         @click="emit('close')"
       >
         <AppIcon :name="item.icon" :size="18" />
-        {{ item.label }}
+        {{ $tx(item.label) }}
       </RouterLink>
 
-      <div class="section-label nav-label second">Dashboards</div>
+      <div class="section-label nav-label second">{{ $tx('Dashboards') }}</div>
       <a v-for="d in dashboards" :key="d.label" :href="d.href" target="_blank" rel="noopener" class="nav-item">
         <AppIcon name="dashboard" :size="18" />
-        {{ d.label }}
+        {{ $tx(d.label) }}
         <AppIcon name="external" :size="13" class="ext" />
       </a>
     </nav>
@@ -65,9 +65,9 @@ const dashboards = [
         @click="emit('close')"
       >
         <AppIcon name="settings" :size="18" />
-        Settings
+        {{ $tx('Settings') }}
       </RouterLink>
-      <p class="version">Report Center v0.1 · Ethiopia</p>
+      <p class="version">{{ $tx('Report Center') }} v0.1 · {{ $tx('Ethiopia') }}</p>
     </div>
   </aside>
 </template>
@@ -90,37 +90,6 @@ const dashboards = [
   align-items: center;
   gap: 11px;
   padding: 4px 8px 20px;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  color: #fff;
-  background: linear-gradient(145deg, var(--green-500), var(--green-700));
-  box-shadow: 0 6px 14px -6px rgba(22, 101, 52, 0.7);
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-
-.brand-name {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--text);
-}
-
-.brand-sub {
-  font-size: 11px;
-  color: var(--muted);
-  letter-spacing: 0.04em;
 }
 
 .nav {
@@ -152,12 +121,12 @@ const dashboards = [
 }
 
 .nav-item:hover {
-  background: #eceff3;
+  background: var(--surface-pressed);
 }
 
 .nav-item.active {
-  background: var(--green-50);
-  color: var(--green-700);
+  background: var(--brand-50);
+  color: var(--brand-700);
   font-weight: 600;
 }
 
@@ -169,7 +138,7 @@ const dashboards = [
   bottom: 9px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--green-600);
+  background: var(--brand-600);
 }
 
 .ext {
@@ -206,7 +175,7 @@ const dashboards = [
     position: fixed;
     inset: 0;
     z-index: 39;
-    background: rgba(17, 24, 39, 0.35);
+    background: rgba(var(--text-rgb), 0.35);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s;

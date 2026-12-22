@@ -86,7 +86,7 @@ The existing `backend/Dockerfile` and `docker-compose.yml` were not changed.
 
 ```bash
 cp .env.example .env
-docker compose up --build          # Postgres 16 + API on :8000, seeds 43 reports
+docker compose up --build          # Postgres 16 + API on :8000, seeds 50 reports
 # API:  http://localhost:8000/api/health   Docs: http://localhost:8000/docs
 
 cd frontend
@@ -253,7 +253,7 @@ What happens, in order:
 |-------|---------|-------|
 | `api.replicaCount`, `api.autoscaling.*` | 1 / off | HPA on CPU when enabled |
 | `api.env`, `api.extraEnv` | `APP_ENV`, `CORS_ORIGINS`, timeout | non-secret config → ConfigMap |
-| `api.upstreams.{a2c,grievance,farmer,livestock,crop,gateway}` | `""` | `UPSTREAM_*_BASE_URL` |
+| `api.upstreams.{a2c,grievance,farmer,livestock,crop,gateway,da,messaging,partner,consent,sandbox}` | `""` | `UPSTREAM_*_BASE_URL`; messaging and sandbox also need `UPSTREAM_MESSAGING_TOKEN` and `api.sandboxUsername` + `UPSTREAM_SANDBOX_PASSWORD` (via `api.extraEnv`) |
 | `seedJob.enabled` | `true` | disable to seed on API startup instead |
 | `postgresql.enabled` | `true` | bundled DB for dev/staging |
 | `postgresql.auth.password` / `existingSecret` | generated | generated password is kept across upgrades/uninstall |
@@ -286,7 +286,7 @@ kubectl -n oan-dev get certificate oan-reports-tls               # READY True wi
 | Pods | api, web, postgresql `Running`; images pulled from ECR |
 | `GET /api/health` | `status: ok`, `database: postgres` |
 | `https://oan-reports.development.oanstaging.com/` | 200 with a valid Let's Encrypt certificate; `http://` → 301 to `https://` |
-| `GET /api/reports` | 43 reports |
+| `GET /api/reports` | 50 reports |
 | SPA | `/` and deep links return 200; JS/CSS bundles and dashboard API calls return 200 |
 | ECR refresh | manual run of the CronJob: `refreshed ecr-pull-secret` |
 

@@ -49,6 +49,40 @@ On first boot the API creates tables and seeds the Figma catalog.
 | GET/PUT | `/api/settings` | UI + map settings |
 | GET/PUT | `/api/schedules` | Delivery schedules |
 | GET | `/api/v1/charts/{key}?service=` | Direct upstream chart proxy |
+| GET | `/api/auth/session` | `{enabled, user}` for the SPA (user is id, name, email, roles) |
+| GET | `/api/auth/providers` | Sign-in options from oan_auth_service (`local` hidden) |
+| GET | `/api/auth/iam/login?key=&returnUrl=` | Starts an IAM login, 303 to the identity provider |
+| GET | `/api/auth/iam/complete?returnUrl=` | Landing page after IAM; checks `/me`, then continues to the app |
+| POST | `/api/auth/logout` | Ends the session (relays IAM's cookie changes) |
+| GET/PUT | `/api/me/preferences` | Signed-in user's theme (`ati`, `harvest-light`, `blue-nile`) and language (`en`, `am`) |
+
+## Sign-in
+
+Off by default. Set `AUTH_API_BASE_URL` (oan_auth_service, e.g. `https://auth.development.oanstaging.com`) to turn it on; then every report endpoint except `/api/health` needs a signed-in user, and the SPA sends people to `/signin`.
+
+The flow follows oan_auth_service `docs/IAM_LOGIN_UI_INTEGRATION_PLAN.md`, the same way as oan_a2c_ui and oan_grievance_ui:
+
+- The API never talks to Keycloak. oan_auth_service starts the login; IAM keeps the session in HttpOnly cookies (`<prefix>X-Access-Token`, `X-ID-Token`, `X-Session-Id`) on the shared parent domain.
+- The API stores only which login option was used (`login_option` cookie) and sends the access token to `/api/v1/auth/me` as a Bearer token. Tokens never reach page JavaScript.
+- Access is decided from `/me` roles: `AUTH_ALLOWED_ROLES` (comma-separated) or any role when empty.
+- An expired access token is refreshed once through `/refresh`; IAM's `Set-Cookie` headers are relayed unchanged. A 5xx from oan_auth_service is a 503 and never signs the user out.
+
+| Setting | Purpose |
+|---------|---------|
+| `AUTH_API_BASE_URL` | oan_auth_service base URL; empty = sign-in off |
+| `AUTH_ALLOWED_ROLES` | Roles that may use the Report Center; empty = any signed-in user |
+| `PUBLIC_BASE_URL` | Public origin of the Report Center (builds the IAM return address); must be in oan_auth_service's `return_origins` |
+| `AUTH_COOKIE_SECURE` | `true` (default) outside local HTTP development |
+| `AUTH_TIMEOUT_SECONDS` | Timeout for calls to oan_auth_service (default 10) |
+| `UPSTREAM_VIEWER_TOKEN_SERVICES` | Upstreams that get the signed-in user's own access token when no service account covers them (default `a2c,farmer,livestock,crop,grievance,da,partner,consent`) |
+
+Each upstream is logged in to one of two ways. If a service account is configured (`OIDC_TOKEN_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` all set), the upstreams in `UPSTREAM_AUTH_SERVICES` get its client-credentials token, signed in or not. Otherwise, with sign-in on, a report call forwards the signed-in user's access token to the upstreams in `UPSTREAM_VIEWER_TOKEN_SERVICES` as `Authorization: Bearer`, so each service decides what that user may see; a 401 or 403 from one shows as "You do not have access to the <service> service." on that report. An upstream in neither list (A2C is left out of `UPSTREAM_AUTH_SERVICES`) only ever gets the viewer's token. With a service account, who may open the Report Center is set by `AUTH_ALLOWED_ROLES`.
+
+The Report Center must be served on a sub-domain of the IAM cookie domain (e.g. `reports.development.oanstaging.com`), with the API on the same origin as the SPA (the default nginx `/api` proxy).
+
+## Hiding sections
+
+`HIDDEN_SECTIONS` (comma-separated `custom`, `schedule`; default `custom,schedule`) takes those sections out of a deployment: their sidebar entries and the Schedule / Customise / New Custom Report buttons go, their routes send people back to the library, and their API (`POST/PATCH/DELETE /api/reports…`, `/api/schedules`) answers 404. The list is served with `/api/auth/session`. Set it to blank to bring both sections back.
 
 ## Upstream wiring
 
