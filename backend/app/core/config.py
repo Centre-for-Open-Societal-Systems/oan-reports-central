@@ -33,13 +33,13 @@ class Settings(BaseSettings):
     upstream_timeout_seconds: float = 20.0
     seed_on_startup: bool = True
 
-    # With sign-in on, the signed-in user's own IAM access token goes to the upstreams in
-    # UPSTREAM_VIEWER_TOKEN_SERVICES, so each service decides what that user may see.
+    # How each upstream is logged in to. If a service account is configured (OIDC_TOKEN_URL,
+    # OIDC_CLIENT_ID and OIDC_CLIENT_SECRET), the upstreams in UPSTREAM_AUTH_SERVICES get its Keycloak
+    # client-credentials token. Without one, and with sign-in on, the signed-in user's own IAM access
+    # token goes to the upstreams in UPSTREAM_VIEWER_TOKEN_SERVICES, so each service decides what that
+    # user may see. A2C is left out of UPSTREAM_AUTH_SERVICES while its charts are open: its auth layer
+    # rejects a bearer token it cannot match to a user, so it only ever gets the viewer's token.
     upstream_viewer_token_services: str = "a2c,farmer,livestock,crop,grievance,da,partner,consent"
-    # Keycloak client-credentials token sent to the upstreams in UPSTREAM_AUTH_SERVICES, only when
-    # there is no signed-in user (sign-in off). Leave OIDC_TOKEN_URL blank to call every upstream
-    # without a token. A2C is left out while its charts are open: its auth layer rejects a bearer
-    # token it cannot match to a user.
     oidc_token_url: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     public_base_url: str = ""
     auth_cookie_secure: bool = True
     auth_timeout_seconds: float = 10.0
+
+    @property
+    def service_account_configured(self) -> bool:
+        return bool(self.oidc_token_url and self.oidc_client_id and self.oidc_client_secret)
 
     @property
     def cors_origin_list(self) -> list[str]:

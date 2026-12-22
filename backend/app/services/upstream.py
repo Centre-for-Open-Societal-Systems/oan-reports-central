@@ -76,11 +76,18 @@ async def _cached(key: tuple, login) -> dict:
     return headers
 
 
+def _uses_service_account(service: str, settings: Settings) -> bool:
+    return settings.service_account_configured and service in settings.upstream_auth_service_list
+
+
 async def _auth_headers(
     client: httpx.AsyncClient, service: str, base: str, settings: Settings, viewer_token: str = ""
 ) -> dict:
-    # The signed-in user's own token: the service, not this app, decides what they may see.
-    if viewer_token and service in settings.upstream_viewer_token_service_list:
+    use_service_account = _uses_service_account(service, settings)
+
+    # No service account for this upstream: forward the signed-in user's own token, so the service,
+    # not this app, decides what they may see.
+    if not use_service_account and viewer_token and service in settings.upstream_viewer_token_service_list:
         return {"Authorization": f"Bearer {viewer_token}"}
 
     if service == "messaging" and settings.upstream_messaging_token:
@@ -98,7 +105,7 @@ async def _auth_headers(
 
         return await _cached((base, settings.upstream_sandbox_username), login)
 
-    if settings.oidc_token_url and service in settings.upstream_auth_service_list:
+    if use_service_account:
         async def token():
             res = await client.post(
                 settings.oidc_token_url,
@@ -163,7 +170,8 @@ async def fetch_chart(
             else:
                 res = await client.get(url, params=params, headers=headers)
         if res.status_code >= 400:
-            denied = token and res.status_code in (401, 403) and service in settings.upstream_viewer_token_service_list
+            forwarded = token and not _uses_service_account(service, settings) and service in settings.upstream_viewer_token_service_list
+            denied = forwarded and res.status_code in (401, 403)
             meta["error"] = (
                 f"You do not have access to the {service} service."
                 if denied
