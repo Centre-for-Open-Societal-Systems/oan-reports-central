@@ -24,6 +24,9 @@ data:
   OIDC_TOKEN_URL: {{ .Values.api.upstreamAuth.tokenUrl | quote }}
   OIDC_CLIENT_ID: {{ .Values.api.upstreamAuth.clientId | quote }}
   UPSTREAM_AUTH_SERVICES: {{ .Values.api.upstreamAuth.services | quote }}
-  AUTH_API_BASE_URL: {{ .Values.api.auth.apiBaseUrl | default "" | quote }}
+  IAM_URL: {{ .Values.api.auth.iamUrl | default "" | quote }}
+  IAM_PROVIDER_ID: {{ .Values.api.auth.providerId | default "" | toString | quote }}
+  IAM_KEYCLOAK_ORIGIN: {{ .Values.api.auth.keycloakOrigin | default "" | quote }}
+  IAM_REALM_URL: {{ .Values.api.auth.realmUrl | default "" | quote }}
   AUTH_ALLOWED_ROLES: {{ .Values.api.auth.allowedRoles | default "" | quote }}
   PUBLIC_BASE_URL: {{ .Values.api.auth.publicBaseUrl | default "" | quote }}
