@@ -26,11 +26,19 @@ api:
     gateway: ""
   upstreamAuth:
     # Staff realm, the issuer the dashboard-apis trust (oan-helm environments/dev/values/*.yaml).
-    # Left off until the Keycloak client and its Secret exist: set tokenUrl, clientId and existingSecret together.
-    #   tokenUrl: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
-    tokenUrl: ""
-    clientId: ""
-    existingSecret: ""
+    # The client and its Secret must exist before this is deployed.
+    tokenUrl: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+    clientId: oan-reports-central
+    # Created by hand in the namespace reports; key client-secret.
+    existingSecret: oan-reports-central-upstream-client
+    services: farmer,livestock,crop
+  # Staff sign-in. Without it the Report Center shows the service account's data to anyone.
+  auth:
+    iamUrl: https://staff-iam.development.oanstaging.com
+    providerId: "1"
+    keycloakOrigin: https://keycloak.development.oanstaging.com
+    publicBaseUrl: https://oan-reports.development.oanstaging.com
+    allowedRoles: "oan-reports-central:Reports Viewer"
 
 web:
   image:
