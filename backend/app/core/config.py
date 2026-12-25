@@ -49,12 +49,18 @@ class Settings(BaseSettings):
     upstream_sandbox_username: str = ""
     upstream_sandbox_password: str = ""
 
-    # User sign-in through oan_auth_service (IAM login options on the shared parent domain).
-    # Leave AUTH_API_BASE_URL blank to run without sign-in: preferences then stay in the browser.
-    auth_api_base_url: str = ""
+    # User sign-in through the staff IAM, as the OAN dashboards do (session cookies on the shared
+    # parent domain). Leave IAM_URL blank to run without sign-in: preferences then stay in the browser.
+    iam_url: str = ""
+    iam_provider_id: str = ""
+    # Only redirect to this identity-provider origin when set, e.g. https://keycloak.<domain>.
+    iam_keycloak_origin: str = ""
+    # Realm whose keys sign the access tokens; blank = the realm of OIDC_TOKEN_URL.
+    iam_realm_url: str = ""
     # Sections this deployment leaves out (navigation, buttons and their API); blank shows them all.
     hidden_sections: str = "custom,schedule"
-    # Roles (from oan_auth_service /me) allowed into the Report Center; blank = any signed-in user.
+    # Roles allowed into the Report Center, from the verified access token: "role" (realm role) or
+    # "client:role" (client role), comma-separated; blank = any signed-in user.
     auth_allowed_roles: str = ""
     # Public origin of the UI, e.g. https://reports.qa.oanstaging.com. Used to build the absolute
     # landing URL IAM redirects back to; blank = derived from the request (X-Forwarded-* aware).

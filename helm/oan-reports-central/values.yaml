@@ -69,13 +69,19 @@ api:
     secretKey: client-secret
     services: farmer,livestock,crop,grievance,da,partner,consent
 
-  # User sign-in through oan_auth_service (IAM login options). Empty apiBaseUrl: no sign-in, and
-  # theme/language stay in the browser. The UI origin must be listed in `return_origins` of every
-  # `OAN IAM Service` row offered, and the UI must be served under IAM's cookie parent domain.
+  # User sign-in through the staff IAM, as the OAN dashboards do. Empty iamUrl: no sign-in, and
+  # theme/language stay in the browser. The UI must be served under IAM's cookie parent domain.
   auth:
-    # e.g. https://auth.<domain>
-    apiBaseUrl: ""
-    # Comma-separated oan_auth_service roles allowed in; empty = any signed-in user.
+    # e.g. https://staff-iam.<domain>
+    iamUrl: ""
+    # IAM login provider id, e.g. "1".
+    providerId: ""
+    # Only redirect to this identity-provider origin when set, e.g. https://keycloak.<domain>
+    keycloakOrigin: ""
+    # Realm whose keys sign the access tokens; empty = the realm of upstreamAuth.tokenUrl.
+    realmUrl: ""
+    # Comma-separated roles allowed in: "role" (realm) or "client:role", e.g.
+    # "oan-dashboards:Dashboard Viewer"; empty = any signed-in user.
     allowedRoles: ""
     # Public origin of the UI, e.g. https://reports.<domain> (the URL IAM redirects back to).
     publicBaseUrl: ""

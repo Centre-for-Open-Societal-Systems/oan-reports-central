@@ -1,6 +1,6 @@
 """Sign-in routes and per-user preferences.
 
-With AUTH_API_BASE_URL unset, sign-in is off: /auth/session reports `enabled: false` and the SPA
+With IAM_URL unset, sign-in is off: /auth/session reports `enabled: false` and the SPA
 keeps preferences in the browser, as before.
 """
 
@@ -53,21 +53,6 @@ def _same_origin(request: Request) -> bool:
     return urlsplit(origin).netloc == urlsplit(_public_origin(request)).netloc
 
 
-def _set_login_option(response: Response, option: auth.LoginOption) -> None:
-    response.set_cookie(
-        auth.LOGIN_OPTION_COOKIE,
-        option.encode(),
-        httponly=True,
-        secure=get_settings().auth_cookie_secure,
-        samesite="lax",
-        path="/",
-    )
-
-
-def _clear_login_option(response: Response) -> None:
-    response.delete_cookie(auth.LOGIN_OPTION_COOKIE, path="/")
-
-
 def _relay_set_cookies(upstream, response: Response) -> dict[str, str]:
     """Copies every Set-Cookie unchanged (they carry IAM's cookie domain) and returns their values."""
     values: dict[str, str] = {}
@@ -89,43 +74,17 @@ def _signin_redirect(reason: str, return_path: str = "/") -> RedirectResponse:
 
 
 async def current_user(request: Request, response: Response) -> dict[str, Any] | None:
-    """The signed-in user from oan_auth_service /me, refreshing an expired token once. None = no session."""
+    """The signed-in user from the staff IAM session. None = no valid session."""
     cookies = dict(request.cookies)
-    option = auth.LoginOption.decode(cookies.get(auth.LOGIN_OPTION_COOKIE)) or auth.LoginOption("", "")
-    token = auth.access_token(cookies, option)
+    token = auth.access_token(cookies)
     if not token:
         return None
-
-    async def refreshed() -> str:
-        try:
-            res = await auth.refresh(token, auth.iam_cookies(cookies, option))
-        except auth.AuthRejected:
-            _clear_login_option(response)
-            return ""
-        values = _relay_set_cookies(res, response)
-        return values.get(f"{option.cookie_prefix}X-Access-Token", token)
-
-    if auth.token_expired(token):
-        new = await refreshed()
-        if not new:
-            return None
-        token = new
     try:
-        user = await auth.fetch_me(token)
-        request.state.viewer_token = token
-        return user
-    except auth.AuthRejected as exc:
-        if exc.status_code != 401:
-            return None
-    new = await refreshed()
-    if not new or new == token:
-        return None
-    try:
-        user = await auth.fetch_me(new)
-        request.state.viewer_token = new
-        return user
+        user = await auth.fetch_me(token, cookies)
     except auth.AuthRejected:
         return None
+    request.state.viewer_token = token
+    return user
 
 
 async def require_user(request: Request, response: Response) -> dict[str, Any]:
@@ -178,45 +137,37 @@ async def _session(request: Request, response: Response):
 async def providers():
     if not auth.enabled():
         return []
-    try:
-        return await auth.list_providers()
-    except auth.AuthUnavailable as exc:
-        raise HTTPException(503, "Sign-in service is unavailable.") from exc
-    except auth.AuthRejected as exc:
-        raise HTTPException(502, "Could not load sign-in options.") from exc
+    return await auth.list_providers()
 
 
 @router.get("/auth/iam/login")
-async def iam_login(request: Request, key: str, returnUrl: str = "/"):  # noqa: N803 - query name
+async def iam_login(request: Request, key: str = "", returnUrl: str = "/"):  # noqa: N803 - query name
     if not auth.enabled():
         raise HTTPException(404, "Sign-in is not enabled.")
     path = auth.safe_return_path(returnUrl)
     landing = f"{_public_origin(request)}{get_settings().api_prefix}/auth/iam/complete?returnUrl={quote(path)}"
     try:
-        redirect_url, option = await auth.start_login(key, landing)
+        redirect_url = await auth.start_login(landing)
     except auth.AuthUnavailable:
         return _signin_redirect("unavailable", path)
     except auth.AuthRejected as exc:
         return _signin_redirect("not_available" if exc.status_code == 400 else "failed", path)
-    res = RedirectResponse(redirect_url, status_code=303)
-    _set_login_option(res, option)
-    return res
+    return RedirectResponse(redirect_url, status_code=303)
 
 
 @router.get("/auth/iam/complete")
 async def iam_complete(request: Request, returnUrl: str = "/"):  # noqa: N803 - query name
     path = auth.safe_return_path(returnUrl)
     cookies = dict(request.cookies)
-    option = auth.LoginOption.decode(cookies.get(auth.LOGIN_OPTION_COOKIE))
-    if not auth.enabled() or not option:
+    if not auth.enabled():
         return _signin_redirect("failed", path)
-    if auth.token_dropped(cookies, option):
+    if auth.token_dropped(cookies):
         return _signin_redirect("token_too_large", path)
-    token = auth.access_token(cookies, option)
+    token = auth.access_token(cookies)
     if not token:
         return _signin_redirect("failed", path)
     try:
-        user = await auth.fetch_me(token)
+        user = await auth.fetch_me(token, cookies)
     except auth.AuthUnavailable:
         return _signin_redirect("unavailable", path)
     except auth.AuthRejected:
@@ -238,19 +189,19 @@ async def logout(request: Request, response: Response):
     if not _same_origin(request):
         raise HTTPException(403, "Cross-site request refused.")
     cookies = dict(request.cookies)
-    option = auth.LoginOption.decode(cookies.get(auth.LOGIN_OPTION_COOKIE)) or auth.LoginOption("", "")
-    token = auth.access_token(cookies, option)
-    _clear_login_option(response)
     result: dict[str, Any] = {"logged_out": True}
-    if auth.enabled() and token:
+    if auth.enabled() and auth.access_token(cookies):
         try:
-            res = await auth.logout(token, auth.iam_cookies(cookies, option))
+            res = await auth.logout(cookies)
             _relay_set_cookies(res, response)
-            data = auth.response_data(res)
-            if data.get("logout_url") and auth.safe_redirect(str(data["logout_url"])):
-                result["logout_url"] = data["logout_url"]
-        except (auth.AuthUnavailable, auth.AuthRejected):
-            pass  # best effort: local cookie is cleared either way
+            location = res.headers.get("location") or ""
+            origin = get_settings().iam_keycloak_origin
+            if 300 <= res.status_code < 400 and auth.safe_redirect(location) and (not origin or location.startswith(origin)):
+                result["logout_url"] = location
+        except auth.AuthUnavailable:
+            pass  # best effort: IAM cookies are cleared below either way
+    for name in auth.IAM_COOKIES:
+        response.delete_cookie(name, path="/")
     return result
 
 

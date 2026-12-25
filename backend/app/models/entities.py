@@ -81,7 +81,7 @@ class AppSetting(Base):
 
 
 class UserPreference(Base):
-    """Per-user UI preferences, keyed by the oan_auth_service user id."""
+    """Per-user UI preferences, keyed by the signed-in user's token subject."""
 
     __tablename__ = "user_preferences"
 
