@@ -83,7 +83,6 @@ async def current_user(request: Request, response: Response) -> dict[str, Any] |
         user = await auth.fetch_me(token, cookies)
     except auth.AuthRejected:
         return None
-    request.state.viewer_token = token
     return user
 
 
@@ -99,11 +98,6 @@ async def require_user(request: Request, response: Response) -> dict[str, Any]:
     if not auth.has_access(user):
         raise HTTPException(403, "No access to the Report Center.")
     return user
-
-
-def viewer_token(request: Request) -> str:
-    """The signed-in user's IAM access token, for upstream calls; blank when sign-in is off."""
-    return getattr(request.state, "viewer_token", "")
 
 
 async def signed_in_if_enabled(request: Request, response: Response) -> None:

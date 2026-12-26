@@ -81,14 +81,9 @@ def _uses_service_account(service: str, settings: Settings) -> bool:
 
 
 async def _auth_headers(
-    client: httpx.AsyncClient, service: str, base: str, settings: Settings, viewer_token: str = ""
+    client: httpx.AsyncClient, service: str, base: str, settings: Settings
 ) -> dict:
     use_service_account = _uses_service_account(service, settings)
-
-    # No service account for this upstream: forward the signed-in user's own token, so the service,
-    # not this app, decides what they may see.
-    if not use_service_account and viewer_token and service in settings.upstream_viewer_token_service_list:
-        return {"Authorization": f"Bearer {viewer_token}"}
 
     if service == "messaging" and settings.upstream_messaging_token:
         return {"Authorization": f"Bearer {settings.upstream_messaging_token}"}
@@ -143,9 +138,8 @@ async def fetch_chart(
     endpoint: str | None = None,
     params: dict | None = None,
     settings: Settings | None = None,
-    token: str = "",
 ) -> tuple[Any, dict]:
-    """Returns (data, meta); meta carries upstream_ok, url and error. `token` is the viewer's IAM token."""
+    """Returns (data, meta); meta carries upstream_ok, url and error."""
     settings = settings or get_settings()
     base = _base_for(service, settings)
     meta: dict[str, Any] = {"service": service, "chart_key": chart_key, "upstream_ok": False}
@@ -160,23 +154,21 @@ async def fetch_chart(
     name, fixed = split_key(chart_key)
     params = {**(params or {}), **fixed}
     path = endpoint or chart_path(service, chart_key)
+    charts_path = {"a2c": settings.upstream_a2c_charts_path, "grievance": settings.upstream_grievance_charts_path}.get(service)
+    # Stored reports carry /api/v1/charts/<key>, so the gateway's prefix is applied here.
+    if charts_path and path.startswith("/api/v1/charts/"):
+        path = charts_path.rstrip("/") + path.removeprefix("/api/v1/charts")
     url = path if path.startswith("http") else f"{base}/{path.lstrip('/')}"
     meta["url"] = url
     try:
         async with httpx.AsyncClient(timeout=settings.upstream_timeout_seconds) as client:
-            headers = await _auth_headers(client, service, base, settings, token)
+            headers = await _auth_headers(client, service, base, settings)
             if name in POST_CHARTS:
                 res = await client.post(url, json=params, headers=headers)
             else:
                 res = await client.get(url, params=params, headers=headers)
         if res.status_code >= 400:
-            forwarded = token and not _uses_service_account(service, settings) and service in settings.upstream_viewer_token_service_list
-            denied = forwarded and res.status_code in (401, 403)
-            meta["error"] = (
-                f"You do not have access to the {service} service."
-                if denied
-                else f"HTTP {res.status_code}: {res.text[:300]}"
-            )
+            meta["error"] = f"HTTP {res.status_code}: {res.text[:300]}"
             meta["status_code"] = res.status_code
             return [], meta
         meta["upstream_ok"] = True
@@ -197,7 +189,6 @@ async def fetch_report_charts(
     chart_keys: list[str],
     endpoint: str | None = None,
     params: dict | None = None,
-    token: str = "",
 ) -> tuple[dict[str, Any], dict]:
     """Fetch each chart key into {key: data}; `endpoint`, when set, replaces the first key's URL."""
     out: dict[str, Any] = {}
@@ -206,7 +197,7 @@ async def fetch_report_charts(
     calendars: set = set()
     for i, key in enumerate(chart_keys):
         data, meta = await fetch_chart(
-            service=service, chart_key=key, endpoint=endpoint if i == 0 else None, params=params, token=token
+            service=service, chart_key=key, endpoint=endpoint if i == 0 else None, params=params
         )
         out[key] = data
         calendars.add(meta.get("calendar"))
