@@ -15,7 +15,7 @@ const isNum = (c) => ['number', 'percent', 'currency', 'area', 'days'].includes(
 
 function badgeClass(v) {
   const s = String(v).toLowerCase()
-  if (['onboarded', 'live', 'resolved', 'active', 'approved'].includes(s)) return 'badge-green'
+  if (['onboarded', 'live', 'resolved', 'active', 'approved', 'disbursed'].includes(s)) return 'badge-green'
   if (['onboarding', 'pilot', 'in progress', 'assigned', 'pending'].includes(s)) return 'badge-orange'
   if (['escalated', 'failed', 'declined'].includes(s)) return 'badge-red'
   return ''

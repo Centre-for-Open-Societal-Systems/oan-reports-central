@@ -186,7 +186,7 @@ SYSTEM_REPORTS = [
         "Credit Programme Summary",
         "Applications",
         "Daily",
-        "Headline view of the Access to Credit programme: providers, consents, applications, approved loans and data shared.",
+        "Headline view of the Access to Credit programme: providers, consents, applications, disbursed loans and data shared.",
         chart_keys=["a2cKpis"],
         upstream_service="a2c",
         widgets=[
@@ -242,11 +242,11 @@ SYSTEM_REPORTS = [
         "Credit Activity by Location",
         "Providers and Places",
         "Weekly",
-        "Applications and approved loans by woreda so extension teams can see where credit is flowing.",
+        "Applications and disbursed loans by woreda so extension teams can see where credit is flowing.",
         chart_keys=["a2cLocationSummary"],
         upstream_service="a2c",
         widgets=[
-            _w_chart("Approved loans by woreda", "hbar", "woreda", ["loans_approved", "applications"], sort="desc", limit=10),
+            _w_chart("Disbursed loans by woreda", "hbar", "woreda", ["loans_approved", "applications"], sort="desc", limit=10),
             _w_table("Location detail", ["region", "woreda", "farmers", "applications", "loans_approved", "loan_value"]),
         ],
     ),
@@ -271,7 +271,7 @@ SYSTEM_REPORTS = [
         "Loan Applications by Status",
         "Applications",
         "Daily",
-        "Pipeline of loan applications with requested and approved values per status.",
+        "Pipeline of loan applications with requested and disbursed values per status.",
         chart_keys=["a2cApplicationStatus"],
         upstream_service="a2c",
         widgets=[
@@ -285,7 +285,7 @@ SYSTEM_REPORTS = [
         "Loan Applications by Product",
         "Applications",
         "Weekly",
-        "Demand and approvals across loan products such as seasonal input and equipment loans.",
+        "Demand and disbursals across loan products such as seasonal input and equipment loans.",
         chart_keys=["a2cLoanProducts"],
         upstream_service="a2c",
         widgets=[
@@ -296,10 +296,10 @@ SYSTEM_REPORTS = [
     _report(
         "monthly-application-cohorts",
         "access-to-credit",
-        "Applications and Approvals by Month",
+        "Applications and Disbursals by Month",
         "Applications",
         "Monthly",
-        "Applications and approvals by month of submission.",
+        "Applications and disbursals by month of submission.",
         chart_keys=["a2cLoanTrend"],
         upstream_service="a2c",
         widgets=[

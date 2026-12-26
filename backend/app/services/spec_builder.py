@@ -9,9 +9,15 @@ from typing import Any
 SERIES_COLORS = ["--series-1", "--series-2", "--series-3", "--series-4", "--series-5", "--series-6", "--series-7"]
 
 
+# A2C counts an application as "approved" only once its loan is disbursed; say so.
+FIELD_LABELS = {"loans_approved": "Loans Disbursed", "loan_value_approved": "Loan Value Disbursed", "approved_value": "Disbursed Value"}
+
+
 def human(s: Any) -> str:
     if s is None:
         return ""
+    if str(s) in FIELD_LABELS:
+        return FIELD_LABELS[str(s)]
     return str(s).replace("_", " ").strip().title()
 
 
@@ -216,8 +222,8 @@ def category_kpis_from_payload(category_id: str, data: Any) -> list[dict]:
         return [
             item("Providers onboarded", "providers_onboarded", icon="landmark"),
             item("Loan applications", "applications_total", icon="file"),
-            item("Loans approved", "loans_approved", icon="check", tone="good"),
-            item("Approved value", "loan_value_approved", icon="coins"),
+            item("Loans disbursed", "loans_approved", icon="check", tone="good"),
+            item("Disbursed value", "loan_value_approved", icon="coins"),
         ]
     if category_id == "farmer-registry":
         return [

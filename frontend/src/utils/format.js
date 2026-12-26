@@ -5,8 +5,16 @@ const nf = new Intl.NumberFormat('en-US')
 const nf1 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 })
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 
+// A2C counts an application as "approved" only once its loan is disbursed; say so.
+const FIELD_LABELS = {
+  loans_approved: 'Loans Disbursed',
+  loan_value_approved: 'Loan Value Disbursed',
+  approved_value: 'Disbursed Value',
+}
+
 export function human(s) {
   if (s == null) return ''
+  if (FIELD_LABELS[s]) return FIELD_LABELS[s]
   return String(s)
     .replace(/_/g, ' ')
     .toLowerCase()

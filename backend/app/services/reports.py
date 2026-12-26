@@ -171,6 +171,13 @@ def _widget_rows(widget: dict, charts: dict, primary_key: str | None, rows: list
     return tally(out, by, widget.get("split"), widget.get("value")) if by else out
 
 
+def _label_disbursed(data):
+    """A2C's APPROVED application bucket holds disbursed loans only (consent statuses are left as they are)."""
+    if not isinstance(data, list):
+        return data
+    return [{**r, "status": "DISBURSED"} if isinstance(r, dict) and r.get("status") == "APPROVED" else r for r in data]
+
+
 def get_report(db: Session, report_id: str) -> Report:
     report = db.get(Report, report_id)
     if not report:
@@ -203,6 +210,8 @@ async def build_report_data(db: Session, report_id: str, params: dict | None = N
             endpoint=report.api_endpoint or None,
             params=params,
         )
+        if "a2cApplicationStatus" in charts:
+            charts["a2cApplicationStatus"] = _label_disbursed(charts["a2cApplicationStatus"])
         primary = charts.get(primary_key) if primary_key else []
     rows = normalize_rows(primary, mode=mode)
 
