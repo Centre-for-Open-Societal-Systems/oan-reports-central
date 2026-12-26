@@ -76,9 +76,8 @@ Off by default. Set `IAM_URL` (the staff IAM, as the OAN dashboards use) and `IA
 | `PUBLIC_BASE_URL` | Public origin of the Report Center (builds the IAM return address); must be an allowed redirect for the IAM login provider |
 | `AUTH_COOKIE_SECURE` | `true` (default) outside local HTTP development |
 | `AUTH_TIMEOUT_SECONDS` | Timeout for calls to IAM and Keycloak (default 10) |
-| `UPSTREAM_VIEWER_TOKEN_SERVICES` | Upstreams that get the signed-in user's own access token when no service account covers them (default `a2c,farmer,livestock,crop,grievance,da,partner,consent`) |
 
-Each upstream is logged in to one of two ways. If a service account is configured (`OIDC_TOKEN_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` all set), the upstreams in `UPSTREAM_AUTH_SERVICES` get its client-credentials token, signed in or not. Otherwise, with sign-in on, a report call forwards the signed-in user's access token to the upstreams in `UPSTREAM_VIEWER_TOKEN_SERVICES` as `Authorization: Bearer`, so each service decides what that user may see; a 401 or 403 from one shows as "You do not have access to the <service> service." on that report. An upstream in neither list (A2C is left out of `UPSTREAM_AUTH_SERVICES`) only ever gets the viewer's token. With a service account, who may open the Report Center is set by `AUTH_ALLOWED_ROLES`.
+Upstreams are never called with the signed-in user's token. With a service account configured (`OIDC_TOKEN_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` all set), the upstreams in `UPSTREAM_AUTH_SERVICES` get its client-credentials token. Who may open the Report Center, and so see all of its data, is set by `AUTH_ALLOWED_ROLES`. `UPSTREAM_A2C_CHARTS_PATH` and `UPSTREAM_GRIEVANCE_CHARTS_PATH` replace `/api/v1/charts` where the upstream URL is an APISIX gateway.
 
 The Report Center must be served on a sub-domain of the IAM cookie domain (e.g. `reports.development.oanstaging.com`), with the API on the same origin as the SPA (the default nginx `/api` proxy).
 

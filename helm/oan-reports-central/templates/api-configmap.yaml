@@ -11,6 +11,8 @@ data:
   SEED_ON_STARTUP: {{ (not .Values.seedJob.enabled) | toString | quote }}
   UPSTREAM_A2C_BASE_URL: {{ .Values.api.upstreams.a2c | quote }}
   UPSTREAM_GRIEVANCE_BASE_URL: {{ .Values.api.upstreams.grievance | quote }}
+  UPSTREAM_A2C_CHARTS_PATH: {{ .Values.api.upstreams.a2cChartsPath | default "" | quote }}
+  UPSTREAM_GRIEVANCE_CHARTS_PATH: {{ .Values.api.upstreams.grievanceChartsPath | default "" | quote }}
   UPSTREAM_FARMER_BASE_URL: {{ .Values.api.upstreams.farmer | quote }}
   UPSTREAM_LIVESTOCK_BASE_URL: {{ .Values.api.upstreams.livestock | quote }}
   UPSTREAM_CROP_BASE_URL: {{ .Values.api.upstreams.crop | quote }}

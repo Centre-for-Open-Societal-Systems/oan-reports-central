@@ -20,9 +20,11 @@ api:
     farmer: http://farmer-registry-dashboard-api.farmer.svc.cluster.local
     livestock: http://livestock-registry-dashboard-api.livestock.svc.cluster.local
     crop: http://cropsown-registry-dashboard-api.crop.svc.cluster.local
-    # On the a2c/grievance instance: public hostnames.
-    a2c: ""
-    grievance: ""
+    # On the a2c/grievance instance: their public APISIX gateways, which serve the charts at /v1.
+    a2c: https://a2c-service.development.oanstaging.com
+    grievance: https://grievance-service.development.oanstaging.com
+    a2cChartsPath: /v1/charts
+    grievanceChartsPath: /v1/charts
     gateway: ""
   upstreamAuth:
     # Staff realm, the issuer the dashboard-apis trust (oan-helm environments/dev/values/*.yaml).
@@ -31,7 +33,7 @@ api:
     clientId: oan-reports-central
     # Created by hand in the namespace reports; key client-secret.
     existingSecret: oan-reports-central-upstream-client
-    services: farmer,livestock,crop
+    services: a2c,farmer,livestock,crop,grievance
   # Staff sign-in. Without it the Report Center shows the service account's data to anyone.
   auth:
     iamUrl: https://staff-iam.development.oanstaging.com

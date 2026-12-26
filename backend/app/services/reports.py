@@ -178,7 +178,7 @@ def get_report(db: Session, report_id: str) -> Report:
     return report
 
 
-async def build_report_data(db: Session, report_id: str, params: dict | None = None, token: str = "") -> dict:
+async def build_report_data(db: Session, report_id: str, params: dict | None = None) -> dict:
     report = get_report(db, report_id)
     if not report.is_active:
         raise KeyError(report_id)
@@ -202,7 +202,6 @@ async def build_report_data(db: Session, report_id: str, params: dict | None = N
             chart_keys=chart_keys,
             endpoint=report.api_endpoint or None,
             params=params,
-            token=token,
         )
         primary = charts.get(primary_key) if primary_key else []
     rows = normalize_rows(primary, mode=mode)
@@ -228,13 +227,13 @@ async def build_report_data(db: Session, report_id: str, params: dict | None = N
     }
 
 
-async def category_summary(db: Session, category_id: str, token: str = "") -> dict:
+async def category_summary(db: Session, category_id: str) -> dict:
     cat = next((c for c in CATEGORIES if c["id"] == category_id), None)
     if not cat:
         raise KeyError(category_id)
     key = cat.get("kpi_chart_key") or ""
     service = cat.get("upstream_service") or ""
-    data, meta = await fetch_report_charts(service=service, chart_keys=[key] if key else [], token=token)
+    data, meta = await fetch_report_charts(service=service, chart_keys=[key] if key else [])
     payload = data.get(key)
     if meta["upstream_ok"]:
         kpis = category_kpis_from_payload(category_id, payload)

@@ -44,6 +44,9 @@ api:
   upstreams:
     a2c: ""
     grievance: ""
+    # Path replacing /api/v1/charts, e.g. /v1/charts where the URL above is an APISIX gateway.
+    a2cChartsPath: ""
+    grievanceChartsPath: ""
     farmer: ""
     livestock: ""
     crop: ""
@@ -67,7 +70,7 @@ api:
     # Existing Secret holding the client secret (key secretKey).
     existingSecret: ""
     secretKey: client-secret
-    services: farmer,livestock,crop,grievance,da,partner,consent
+    services: a2c,farmer,livestock,crop,grievance,da,partner,consent
 
   # User sign-in through the staff IAM, as the OAN dashboards do. Empty iamUrl: no sign-in, and
   # theme/language stay in the browser. The UI must be served under IAM's cookie parent domain.
@@ -81,8 +84,8 @@ api:
     # Realm whose keys sign the access tokens; empty = the realm of upstreamAuth.tokenUrl.
     realmUrl: ""
     # Comma-separated roles allowed in: "role" (realm) or "client:role", e.g.
-    # "oan-dashboards:Dashboard Viewer"; empty = any signed-in user.
-    allowedRoles: ""
+    # "oan-reports-central:Reports Viewer"; empty = any signed-in user.
+    allowedRoles: "oan-reports-central:Reports Viewer"
     # Public origin of the UI, e.g. https://reports.<domain> (the URL IAM redirects back to).
     publicBaseUrl: ""
 
