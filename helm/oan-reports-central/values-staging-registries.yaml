@@ -1,0 +1,57 @@
+# Staging / QA on the registries cluster, namespace reports (farmer, crop, livestock and the commons Keycloak).
+# Routed by Istio on the shared istio-system/staging Gateway, which holds the TLS certificate.
+# The Jenkinsfile installs the chart with this overlay and the images it has just built.
+
+ecr:
+  enabled: true
+  registry: 379220350808.dkr.ecr.ap-south-1.amazonaws.com
+  region: ap-south-1
+  # empty: the node's IAM role, as the registry charts' ecrPullSecret uses
+
+api:
+  image:
+    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/oan/oan_reports_central/oan-report-central-api
+  env:
+    APP_ENV: staging
+  upstreams:
+    # Registry dashboard-apis, in-cluster (Service port 80; the client appends /api/v1/charts/<key>).
+    farmer: http://farmer-registry-dashboard-api.farmer.svc.cluster.local
+    livestock: http://livestock-registry-dashboard-api.live.svc.cluster.local
+    crop: http://cropsown-registry-dashboard-api.crop.svc.cluster.local
+    # On the a2c/grievance instance: their public APISIX gateways, which serve the charts at /v1.
+    a2c: https://a2c-service.qa.oanstaging.com
+    grievance: https://grievance-service.qa.oanstaging.com
+    a2cChartsPath: /v1/charts
+    grievanceChartsPath: /v1/charts
+    gateway: ""
+  upstreamAuth:
+    # Staff realm, the issuer the dashboard-apis trust. The client and its Secret must exist before this is deployed.
+    tokenUrl: https://keycloak.qa.oanstaging.com/realms/staff/protocol/openid-connect/token
+    clientId: oan-reports-central
+    # Created by hand in the namespace reports; key client-secret.
+    existingSecret: oan-reports-central-upstream-client
+    services: a2c,farmer,livestock,crop,grievance
+  # Staff sign-in. Without it the Report Center shows the service account's data to anyone.
+  auth:
+    iamUrl: https://staff-iam.qa.oanstaging.com
+    providerId: "1"
+    keycloakOrigin: https://keycloak.qa.oanstaging.com
+    publicBaseUrl: https://oan-reports.qa.oanstaging.com
+    allowedRoles: "oan-reports-central:Reports Viewer"
+
+web:
+  image:
+    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/oan/oan_reports_central/oan-report-central-ui
+
+ingress:
+  enabled: false
+
+virtualService:
+  enabled: true
+  host: oan-reports.qa.oanstaging.com
+  gateway: istio-system/staging
+
+postgresql:
+  persistence:
+    size: 10Gi
+    storageClass: ""   # cluster default

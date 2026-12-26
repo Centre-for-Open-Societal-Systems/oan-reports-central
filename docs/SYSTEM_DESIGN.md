@@ -200,9 +200,9 @@ Build static assets (`npm run build`) and serve behind nginx, or run Vite in dev
 
 | Branch | Typical use |
 |--------|-------------|
-| `developer` | Active development |
+| `develop` | Active development |
 | `staging` | Pre-prod with staging upstream URLs |
-| `master` | Production |
+| `main` | Production |
 
 ---
 

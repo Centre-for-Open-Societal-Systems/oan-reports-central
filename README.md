@@ -20,7 +20,7 @@ OpenAgriNet **Report Center** — Figma-aligned report library with a **PostgreS
 
 ## Branches
 
-`developer` (default) · `staging` · `master` — create after first commit.
+`develop` (deploys to dev) · `staging` (deploys to QA) · `main`.
 
 ## Run for the team (recommended)
 
