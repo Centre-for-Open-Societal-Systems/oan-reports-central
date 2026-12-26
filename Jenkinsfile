@@ -1,9 +1,9 @@
 // OAN Reports Central: build the api and ui images, push them to ECR, package the Helm chart with
-// those images and deploy it: developer to New Dev and staging to QA (each the registries cluster, namespace
-// reports). developer also publishes the same archive to oan-helm.
+// those images and deploy it: develop to New Dev and staging to QA (each the registries cluster, namespace
+// reports). develop also publishes the same archive to oan-helm.
 //
 // Multibranch job. Every branch and pull request builds the images and lints the chart; only the
-// developer and staging branches push and deploy. Images follow the registries' oan/<repository>/<image> naming,
+// develop and staging branches push and deploy. Images follow the registries' oan/<repository>/<image> naming,
 // oan/oan_reports_central/oan-report-central-{api,ui}, tagged <Chart.yaml appVersion>.develop.<build number>
 // (e.g. 0.0.0.develop.42; staging builds are 0.0.0.staging.N). The chart of that commit is
 // 0.0.0-develop.<commit count> (oan-helm scripts/ci/derive-version.sh), published to repository/develop/.
@@ -53,7 +53,6 @@ pipeline {
                     if (!(appVersion ==~ /\d+\.\d+\.\d+/)) {
                         error("helm/${env.CHART}/Chart.yaml appVersion '${appVersion}' is not N.N.N")
                     }
-                    // The developer branch is this repository's develop line, so the tag says develop.
                     def line = env.BRANCH_NAME == 'staging' ? 'staging' : 'develop'
                     env.IMAGE_TAG = "${appVersion}.${line}.${env.BUILD_NUMBER}"
                     currentBuild.description = "images ${env.IMAGE_TAG}"
@@ -66,7 +65,7 @@ pipeline {
             }
         }
         stage('Push to ECR') {
-            when { allOf { anyOf { branch 'developer'; branch 'staging' }; not { changeRequest() } } }
+            when { allOf { anyOf { branch 'develop'; branch 'staging' }; not { changeRequest() } } }
             steps {
                 withCredentials([[$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'aws-ecr-creds']]) {
                     script {
@@ -116,7 +115,7 @@ pipeline {
             // The deploy agent reaches the Kubernetes API of both clusters.
             when {
                 beforeAgent true
-                allOf { anyOf { branch 'developer'; branch 'staging' }; not { changeRequest() } }
+                allOf { anyOf { branch 'develop'; branch 'staging' }; not { changeRequest() } }
             }
             agent { label 'oan-ci-deploy' }
             stages {
@@ -128,9 +127,9 @@ pipeline {
                     }
                 }
                 stage('Package chart') {
-                    // developer: the chart with this build's images written into its values. Deploy installs this archive
+                    // develop: the chart with this build's images written into its values. Deploy installs this archive
                     // and Publish adds the same file to oan-helm, so dev runs exactly what oan-helm lists.
-                    when { branch 'developer' }
+                    when { branch 'develop' }
                     steps {
                         script {
                             env.CHART_ARCHIVE = sh(returnStdout: true, script: '''
@@ -141,7 +140,7 @@ pipeline {
                                 git -C .oan-helm sparse-checkout set scripts/ci
                                 source_repository=$(git config --get remote.origin.url |
                                   sed -E 's#^(https://[^/]+/|git@[^:]+:)##; s#\\.git$##')
-                                # The developer branch is this repository's develop line: same version and channel.
+                                # The develop channel of oan-helm.
                                 python3 .oan-helm/scripts/ci/package_chart.py \
                                   --chart "helm/$CHART" --images build-outcomes/images.tsv --output built-chart \
                                   --source-repository "$source_repository" --source-commit "$SOURCE_COMMIT" \
@@ -191,7 +190,7 @@ pipeline {
                     // Only after a successful deploy. Adds the archive to repository/develop/ of oan-helm; its
                     // workflow then updates the index, CHANGELOG.md and the rollback history. If publishing fails
                     // the build is UNSTABLE: dev already runs this build.
-                    when { branch 'developer' }
+                    when { branch 'develop' }
                     steps {
                         catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
                             withCredentials([usernamePassword(credentialsId: env.OAN_HELM_FORK_CRED_ID, usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {

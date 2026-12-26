@@ -299,10 +299,11 @@ kubectl -n oan-dev get certificate oan-reports-tls               # READY True wi
 | Stage | Runs on | What it does |
 |-------|---------|--------------|
 | Build | every branch and PR | `docker build` of `backend` (api) and `frontend` (web), images `oan/oan_reports_central/oan-report-central-api` and `…/oan-report-central-ui` (the registries' `oan/<repository>/<image>` naming), tagged `<Chart.yaml appVersion>.develop.<build number>`, e.g. `0.0.0.develop.42` |
-| Push to ECR | `developer` | pushes both to ECR, records each `tag@digest` |
-| Package chart | `developer`, agent `oan-ci-deploy` | oan-helm `scripts/ci/package_chart.py`: copies `helm/oan-reports-central`, writes the images into its `values.yaml`, adds the `oan.org/*` annotations, version `0.0.0-develop.<commit count>` |
-| Deploy to dev | `developer`, agent `oan-ci-deploy` | `helm upgrade --install oan-reports-central <archive> -n reports -f values-dev-registries.yaml --atomic --wait` on New Dev (the registries cluster, Istio `VirtualService` on `istio-system/development`), then `GET /api/health` against New Dev's IP |
-| Publish chart to oan-helm | `developer`, after a good deploy | oan-helm `scripts/ci/publish_chart.py` adds the same archive to `repository/develop/`; oan-helm's workflow updates the index, CHANGELOG and rollback history. A failure here marks the build UNSTABLE only |
+| Push to ECR | `develop`, `staging` | pushes both to ECR, records each `tag@digest` |
+| Package chart | `develop`, agent `oan-ci-deploy` | oan-helm `scripts/ci/package_chart.py`: copies `helm/oan-reports-central`, writes the images into its `values.yaml`, adds the `oan.org/*` annotations, version `0.0.0-develop.<commit count>` |
+| Deploy to dev | `develop`, agent `oan-ci-deploy` | `helm upgrade --install oan-reports-central <archive> -n reports -f values-dev-registries.yaml --atomic --wait` on New Dev (the registries cluster, Istio `VirtualService` on `istio-system/development`), then `GET /api/health` against New Dev's IP |
+| Publish chart to oan-helm | `develop`, after a good deploy | oan-helm `scripts/ci/publish_chart.py` adds the same archive to `repository/develop/`; oan-helm's workflow updates the index, CHANGELOG and rollback history. A failure here marks the build UNSTABLE only |
+| Deploy to QA | `staging`, agent `oan-ci-deploy` | `helm upgrade --install` of this checkout's chart with the build's images and `values-staging-registries.yaml`, `--atomic --wait`, then `GET /api/health`; tags are `<appVersion>.staging.<build number>` |
 
 Dev runs exactly the archive published to oan-helm. `values-dev.yaml` sets no image tags, the packaged chart carries them.
 
@@ -315,6 +316,7 @@ Dev runs exactly the archive published to oan-helm. `values-dev.yaml` sets no im
 | `aws-ecr-creds` | AWS credentials | existing (farmer-registry); needs `ecr:DescribeRepositories`, `ecr:CreateRepository` and push on `oan/oan_reports_central/*` (the Jenkinsfile creates the repositories on first push) |
 | `oan-helm-fork-token` | Username + password | existing (farmer-registry); push access to oan-helm |
 | `reports-dev-kubeconfig` | Secret file | new; namespace-scoped deployer of namespace `reports` on New Dev (`oan-reports-dev-kubeconfig` was the old k3s host's) |
+| `reports-qa-kubeconfig` | Secret file | the same for QA (`ci/k8s/reports-ci-dev.yaml`, `ci/k8s/make-reports-ci-kubeconfig.sh` with `SERVER=<QA API>`) |
 
 Create the kubeconfig once (re-run to rotate):
 
@@ -333,7 +335,7 @@ ssh -i <key>.pem ubuntu@<host> 'sudo bash make-kubeconfig.sh' > oan-reports-dev-
 
 | Task | Command |
 |------|---------|
-| Release a new version | push to `developer`: Jenkins builds, pushes, deploys and publishes (§7a) |
+| Release a new version | push to `develop`: Jenkins builds, pushes, deploys and publishes (§7a) |
 | Connect live data | set `api.upstreams.*` in `values-dev.yaml` → `helm upgrade` (ConfigMap checksum restarts the API) |
 | Status | `kubectl -n oan-dev get pods,jobs,cronjob,ingress` |
 | Logs | `kubectl -n oan-dev logs deploy/oan-oan-reports-central-api` (or `-web`) |

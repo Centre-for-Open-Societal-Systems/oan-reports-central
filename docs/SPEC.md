@@ -111,7 +111,7 @@ UI currently surfaces a configurable profile (name/initials/role) via settings; 
 | NF-1 | PostgreSQL for team/server; Docker Compose provided |
 | NF-2 | Configurable CORS and upstream base URLs via env |
 | NF-3 | OpenAPI available at `/docs` |
-| NF-4 | Branches: `developer`, `staging`, `master` |
+| NF-4 | Branches: `develop`, `staging`, `main` |
 | NF-5 | Frappe app shell retained for later Desk integration |
 
 ---
