@@ -221,7 +221,7 @@ SYSTEM_REPORTS = [
             _w_table(
                 "Providers",
                 [
-                    "short_name",
+                    "name",
                     "provider_type",
                     "status",
                     "onboarded_on",
@@ -231,9 +231,9 @@ SYSTEM_REPORTS = [
                     "loan_value",
                     "share_faults",
                 ],
-                labels={"short_name": "Provider", "provider_type": "Type"},
+                labels={"name": "Provider", "provider_type": "Type"},
             ),
-            _w_chart("Applications by provider", "bar", "short_name", ["applications", "loans_approved"]),
+            _w_chart("Applications by provider", "bar", "name", ["applications", "loans_approved"]),
         ],
     ),
     _report(
@@ -261,7 +261,7 @@ SYSTEM_REPORTS = [
         upstream_service="a2c",
         widgets=[
             _w_chart("Consent status", "doughnut", "status", ["requests"]),
-            _w_chart("Consents by provider", "hbar", "short_name", ["consent_requests", "consents_approved"],
+            _w_chart("Consents by provider", "hbar", "name", ["consent_requests", "consents_approved"],
                      sort="desc", chart_key="a2cProviders"),
         ],
     ),
