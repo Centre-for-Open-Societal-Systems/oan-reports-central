@@ -37,7 +37,7 @@ CHART_PATHS = {
     "sandbox": "/admin/{key}",
 }
 # Sandbox reports that take their filters as a JSON body.
-POST_CHARTS = {"api-usage"}
+POST_CHARTS = {"logs/api-usage"}
 
 # Every upstream is asked for dates in the user's calendar (calendar=ethiopian|gregorian). One that
 # honours it says so in meta.calendar; otherwise its dates are in the calendar listed here.

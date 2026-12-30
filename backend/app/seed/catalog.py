@@ -88,7 +88,7 @@ CATEGORIES = [
 ]
 
 # Sandbox calls per partner, busiest first.
-TOP_PARTNERS = "api-usage?group_by=participant&limit=10"
+TOP_PARTNERS = "logs/api-usage?group_by=participant&limit=10"
 
 
 def _w_chart(title, chart_type, label_field, value_fields, **extra):

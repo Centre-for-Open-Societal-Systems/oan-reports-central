@@ -29,6 +29,31 @@ api:
     da: https://da-services.development.oanstaging.com
     daChartsPath: /v1/da-services/charts
     gateway: ""
+    # OAN Messaging and the DPI commons, in-cluster (namespace commons).
+    messaging: http://oan-messaging-api.commons.svc.cluster.local
+    partner: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+    consent: http://commons-services-cm-api.commons.svc.cluster.local
+    # The sandbox runs on the services cluster (oan_dev): its public gateway; its API is under /oan.
+    sandbox: https://sandbox.development.oanstaging.com/oan
+  # Sandbox administrator that may only read the dashboard and API usage.
+  sandboxUsername: reports-central
+  # Both Secrets are in namespace reports and not in git. optional: a missing one leaves only its category empty.
+  extraEnv:
+    # Messaging statistics reader token, copied from Secret commons/oan-messaging-reports-reader
+    # (oan-helm docs/oan-messaging.md).
+    - name: UPSTREAM_MESSAGING_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: oan-reports-central-upstream-messaging
+          key: token
+          optional: true
+    # Password of sandboxUsername, set when that account was created in the sandbox.
+    - name: UPSTREAM_SANDBOX_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: oan-reports-central-upstream-sandbox
+          key: password
+          optional: true
   upstreamAuth:
     # Staff realm, the issuer the dashboard-apis trust (oan-helm environments/dev/values/*.yaml).
     # The client and its Secret must exist before this is deployed.
@@ -38,7 +63,7 @@ api:
     existingSecret: oan-reports-central-upstream-client
     # da is left out: its charts are anonymous on dev, and DA services (Frappe) answers 401 to
     # any bearer token it cannot map to a user, so this service account's token must not be sent.
-    services: a2c,farmer,livestock,crop,grievance
+    services: a2c,farmer,livestock,crop,grievance,partner,consent
   # Staff sign-in. Without it the Report Center shows the service account's data to anyone.
   auth:
     iamUrl: https://staff-iam.development.oanstaging.com
