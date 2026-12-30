@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     upstream_grievance_charts_path: str = ""
     # DA Services, messaging and the DPI commons (partner management, consent manager, sandbox)
     upstream_da_base_url: str = ""
+    upstream_da_charts_path: str = ""
     upstream_messaging_base_url: str = ""
     upstream_partner_base_url: str = ""
     upstream_consent_base_url: str = ""
