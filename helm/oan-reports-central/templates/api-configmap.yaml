@@ -18,6 +18,7 @@ data:
   UPSTREAM_CROP_BASE_URL: {{ .Values.api.upstreams.crop | quote }}
   UPSTREAM_GATEWAY_BASE_URL: {{ .Values.api.upstreams.gateway | quote }}
   UPSTREAM_DA_BASE_URL: {{ .Values.api.upstreams.da | quote }}
+  UPSTREAM_DA_CHARTS_PATH: {{ .Values.api.upstreams.daChartsPath | default "" | quote }}
   UPSTREAM_MESSAGING_BASE_URL: {{ .Values.api.upstreams.messaging | quote }}
   UPSTREAM_PARTNER_BASE_URL: {{ .Values.api.upstreams.partner | quote }}
   UPSTREAM_CONSENT_BASE_URL: {{ .Values.api.upstreams.consent | quote }}

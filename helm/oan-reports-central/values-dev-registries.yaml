@@ -25,6 +25,9 @@ api:
     grievance: https://grievance-service.development.oanstaging.com
     a2cChartsPath: /v1/charts
     grievanceChartsPath: /v1/charts
+    # DA services runs on the services cluster (oan_dev), not this one: its public APISIX gateway.
+    da: https://da-services.development.oanstaging.com
+    daChartsPath: /v1/da-services/charts
     gateway: ""
   upstreamAuth:
     # Staff realm, the issuer the dashboard-apis trust (oan-helm environments/dev/values/*.yaml).
@@ -33,7 +36,7 @@ api:
     clientId: oan-reports-central
     # Created by hand in the namespace reports; key client-secret.
     existingSecret: oan-reports-central-upstream-client
-    services: a2c,farmer,livestock,crop,grievance
+    services: a2c,farmer,livestock,crop,grievance,da
   # Staff sign-in. Without it the Report Center shows the service account's data to anyone.
   auth:
     iamUrl: https://staff-iam.development.oanstaging.com

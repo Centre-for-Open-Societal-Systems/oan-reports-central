@@ -52,6 +52,8 @@ api:
     crop: ""
     gateway: ""
     da: ""
+    # Path replacing /api/v1/da-services/charts, e.g. /v1/da-services/charts where `da` is an APISIX gateway.
+    daChartsPath: ""
     messaging: ""
     partner: ""
     consent: ""

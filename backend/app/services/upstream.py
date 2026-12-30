@@ -154,10 +154,15 @@ async def fetch_chart(
     name, fixed = split_key(chart_key)
     params = {**(params or {}), **fixed}
     path = endpoint or chart_path(service, chart_key)
-    charts_path = {"a2c": settings.upstream_a2c_charts_path, "grievance": settings.upstream_grievance_charts_path}.get(service)
-    # Stored reports carry /api/v1/charts/<key>, so the gateway's prefix is applied here.
-    if charts_path and path.startswith("/api/v1/charts/"):
-        path = charts_path.rstrip("/") + path.removeprefix("/api/v1/charts")
+    charts_path = {
+        "a2c": settings.upstream_a2c_charts_path,
+        "grievance": settings.upstream_grievance_charts_path,
+        "da": settings.upstream_da_charts_path,
+    }.get(service)
+    # Stored reports carry the in-cluster path (CHART_PATHS), so the gateway's prefix is applied here.
+    prefix = CHART_PATHS.get(service, "/api/v1/charts/{key}").removesuffix("/{key}")
+    if charts_path and path.startswith(f"{prefix}/"):
+        path = charts_path.rstrip("/") + path.removeprefix(prefix)
     url = path if path.startswith("http") else f"{base}/{path.lstrip('/')}"
     meta["url"] = url
     try:
