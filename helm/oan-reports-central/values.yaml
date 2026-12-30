@@ -63,8 +63,8 @@ api:
   sandboxUsername: ""
 
   # Keycloak client-credentials token for the upstreams in `services`. The registry dashboard-apis
-  # and DA check its audience and charts:read role; grievance needs Grievance Stat Daily read for
-  # this client's user. Empty tokenUrl: no token is sent.
+  # check its audience and charts:read role; DA needs DA Visit Chart read and grievance Grievance
+  # Stat Daily read for this client's user. Empty tokenUrl: no token is sent.
   upstreamAuth:
     # e.g. https://keycloak.<domain>/realms/<realm>/protocol/openid-connect/token
     tokenUrl: ""
