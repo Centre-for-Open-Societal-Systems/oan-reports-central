@@ -36,9 +36,7 @@ api:
     clientId: oan-reports-central
     # Created by hand in the namespace reports; key client-secret.
     existingSecret: oan-reports-central-upstream-client
-    # da is left out: its charts are anonymous on dev, and DA services (Frappe) answers 401 to
-    # any bearer token it cannot map to a user, so this service account's token must not be sent.
-    services: a2c,farmer,livestock,crop,grievance
+    services: a2c,farmer,livestock,crop,grievance,da
   # Staff sign-in. Without it the Report Center shows the service account's data to anyone.
   auth:
     iamUrl: https://staff-iam.development.oanstaging.com
